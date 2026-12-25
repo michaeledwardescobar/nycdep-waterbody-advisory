@@ -937,3 +937,17 @@ poll_time_utc,sensor_id,sensor_name,rain_24h_in,active
 2026-12-25T02:59:09Z,RK,Rockaway,0.14,True
 2026-12-25T02:59:09Z,TI,Tallman Island,0.07,True
 2026-12-25T02:59:09Z,WI,Wards Island,0.0772,True
+2026-12-25T10:15:18Z,26,26th Ward Plant,0.04,True
+2026-12-25T10:15:18Z,BB,Bowery Bay,0.04,True
+2026-12-25T10:15:18Z,CI,Coney Island,0.04,True
+2026-12-25T10:15:18Z,HP,Hunts Point,0.04,True
+2026-12-25T10:15:18Z,JA,Jamaica,0.0528,True
+2026-12-25T10:15:18Z,NC,Newtown Creek,0.05,True
+2026-12-25T10:15:18Z,NR,North River,0.06,True
+2026-12-25T10:15:18Z,OB,Oakwood Beach,0.03,True
+2026-12-25T10:15:18Z,OH,Owls Head,0.05,True
+2026-12-25T10:15:18Z,PR,Port Richmond,0.06,True
+2026-12-25T10:15:18Z,RH,Red Hook,0.03,True
+2026-12-25T10:15:18Z,RK,Rockaway,0.06,True
+2026-12-25T10:15:18Z,TI,Tallman Island,0.04,True
+2026-12-25T10:15:18Z,WI,Wards Island,0.03,True
