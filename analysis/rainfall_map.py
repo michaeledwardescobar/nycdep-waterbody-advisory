@@ -67,6 +67,8 @@ GAUGE_SITES = [
     ("WI",   "Wards Island",    "Manhattan",     40.7930, -73.9230),
 ]
 
+RECENT_DAYS = 30     # the period the map opens on
+
 GAUGE_ALIASES = {
     "26th ward": "26W", "26w": "26W", "26": "26W", "26 ward": "26W", "twenty sixth ward": "26W",
     "bowery bay": "BB", "bb": "BB",
@@ -484,6 +486,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="opts">
     <label><input type="checkbox" id="opt-labels" checked> Labels</label>
     <label><input type="checkbox" id="opt-raw"> Unfiltered</label>
+    <button id="btn-recent">Last 30 days</button>
     <button id="btn-all">Full record</button>
     <button id="btn-csv">Download window CSV</button>
   </div>
@@ -848,6 +851,7 @@ document.getElementById('events').addEventListener('click', ev => {
 });
 
 /* ---------- controls ---------- */
+document.getElementById('btn-recent').onclick = () => { i0 = DATA.recent; i1 = N-1; render(); };
 document.getElementById('btn-all').onclick = () => { i0 = 0; i1 = N-1; render(); };
 document.getElementById('opt-labels').onchange  = () => render();
 document.getElementById('opt-raw').onchange     = () => render();
@@ -1054,8 +1058,15 @@ def main():
                        "flags": "".join(str(int(f)) for f in flags[gid].to_numpy())})
     gauges.sort(key=lambda g: g["name"])
 
-    lo, hi = 0, len(periods) - 1
     days = [p[:10] for p in periods]
+    hi = len(periods) - 1
+    # Open on recent rain; the whole record is one tap away ("Full record").
+    recent = (pd.Timestamp(days[hi]) - pd.Timedelta(days=RECENT_DAYS - 1)
+              ).strftime("%Y-%m-%d")
+    lo = int(np.searchsorted(days, recent, "left"))
+    recent_lo = lo
+    if args.end and not args.start:
+        lo = 0
     if args.start:
         lo = max(0, min(hi, int(np.searchsorted(days, args.start[:10], "left"))))
     if args.end:
@@ -1066,6 +1077,7 @@ def main():
         "step": {"D": "days", "h": "hours", "W": "weeks", "MS": "months"}.get(args.freq, "steps"),
         "periods": periods,
         "initial": [lo, hi],
+        "recent": recent_lo,
         "gauges": gauges,
         "events": find_events(binned, flags, periods, args.events,
                               args.event_wet, args.event_top),
