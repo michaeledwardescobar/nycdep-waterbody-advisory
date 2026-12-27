@@ -345,6 +345,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .srcline{display:block;margin-top:5px;font-size:11.5px;line-height:1.45;color:#7b8b92;
            max-width:62ch}
 
+  .sitelink{display:inline-block;margin-top:5px;font-size:13px;color:#1f5f73}
+
   main{flex:1;display:flex;min-height:0}
   .tabs{display:none;gap:0;border-bottom:1px solid var(--rule);background:var(--panel)}
   .tab{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;padding:9px 0;
@@ -436,6 +438,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <h1>Cumulative rainfall across the NYC DEP rain gauge network</h1>
     <span class="srcline">Built from publicly available gauge readings at the 14 water resource
       recovery facilities. Quality filtering and interpretation are the author's own.</span>
+    <a class="sitelink" href="./">&larr; Waterbody advisories</a>
   </div>
 </header>
 

@@ -50,8 +50,8 @@ DEP's live system:
   if b is smaller, extra rain adds less and less additional time.
 - The result is rounded **up** to the next whole hour.
 
-Example: Upper Newtown Creek uses a = 37.04 and b = 0.62. A storm that drops
-2 inches of rain produces 37.04 × 2^0.62 ≈ 57 hours of advisory — about two
+Example: Upper Newtown Creek uses a = 49.45 and b = 0.78. A storm that drops
+2 inches of rain produces 49.45 × 2^0.78 ≈ 85 hours of advisory — about three
 and a half days — counted from the last hour it rained.
 
 ## What the columns in the JSON file mean

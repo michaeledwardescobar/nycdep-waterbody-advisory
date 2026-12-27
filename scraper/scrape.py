@@ -1,8 +1,10 @@
 import csv
 import json
 import sys
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import requests
 
 # DEP Waterbody Advisory logger, v2 â€” matched to the real API.
@@ -32,8 +34,18 @@ ADV_COLS = ["poll_time_utc", "advisory_type", "waterbody", "wb_api_id",
             "wb_class", "rain_gauge", "occurred_on", "duration_hr", "volume"]
 
 
-def fetch_json(url):
-    r = requests.get(url, headers=HDRS, timeout=30)
+# DEP rebuilds its advisory list at the top of each hour. A poll that lands
+# in that window gets an empty or half-filled list back with a normal "200 OK"
+# (Jul-Dec 2026: every poll in minutes 0-4 and a quarter of those in minutes
+# 5-9). A healthy answer always has one row per waterbody, on advisory or not,
+# so anything shorter means "too early": wait and ask again.
+ADV_TYPES = ("WQ", "CSO")
+MAX_TRIES = 8
+RETRY_WAIT_SEC = 120     # 8 tries x 2 min comfortably outlasts the window
+
+
+def fetch_json(url, params=None):
+    r = requests.get(url, params=params, headers=HDRS, timeout=30)
     r.raise_for_status()
     return r.json()
 
@@ -100,13 +112,78 @@ def archive_site_js():
         print(f"[warn] could not archive site JS: {e}")
 
 
-def main():
-    t = datetime.now(timezone.utc)
+def fetch_advisories(adv_type):
+    """DEP's advisory list for one type, or [] if the call fails."""
     try:
-        waterbodies = fetch_json(ENDPOINTS["waterbodies"])
-        sensors = fetch_json(ENDPOINTS["sensors"])
+        data = fetch_json(ENDPOINTS["advisory"], {"advisoryType": adv_type})
     except (requests.RequestException, ValueError) as e:
-        sys.exit(f"API fetch failed: {e}")
+        print(f"[warn] advisory {adv_type} fetch failed: {e}")
+        return []
+    return data if isinstance(data, list) else []
+
+
+def poll_once():
+    """One full snapshot, everything fetched together so it shares one time."""
+    t = datetime.now(timezone.utc)
+    waterbodies = fetch_json(ENDPOINTS["waterbodies"])
+    sensors = fetch_json(ENDPOINTS["sensors"])
+    advisories = {k: fetch_advisories(k) for k in ADV_TYPES}
+    return t, waterbodies, sensors, advisories
+
+
+def is_complete(waterbodies, advisories):
+    return bool(waterbodies) and all(
+        len(advisories[k]) == len(waterbodies) for k in ADV_TYPES)
+
+
+def poll_until_complete():
+    """Retry until DEP's list is complete. If it never is, return the last
+    snapshot anyway (the gauge readings are still good) and flag the run."""
+    snap = error = None
+    for i in range(1, MAX_TRIES + 1):
+        try:
+            snap = poll_once()
+            error = None
+            if is_complete(snap[1], snap[3]):
+                return (*snap, True)
+            print(f"[retry {i}/{MAX_TRIES}] incomplete advisory list: "
+                  + ", ".join(f"{k} {len(snap[3][k])}/{len(snap[1])}"
+                              for k in ADV_TYPES))
+        except (requests.RequestException, ValueError) as e:
+            error = e
+            print(f"[retry {i}/{MAX_TRIES}] API fetch failed: {e}")
+        if i < MAX_TRIES:
+            time.sleep(RETRY_WAIT_SEC)
+    if snap is None:
+        sys.exit(f"API fetch failed: {error}")
+    # Shows as a yellow warning on the run in the GitHub Actions tab.
+    print("::warning::DEP's advisory list stayed incomplete; "
+          "this poll has fewer than the full set of rows.")
+    return (*snap, False)
+
+
+def write_latest_status(t, wq):
+    """Small file the public advisory page reads for current status.
+    `until` is the end time DEP's own dashboard shows: occurredOn (New York
+    local time) plus the remaining hours. Only called for complete polls."""
+    ny = ZoneInfo("America/New_York")
+    status = {}
+    for a in wq:
+        hours = float(a.get("duration") or 0)
+        until = None
+        if hours > 0:
+            start = datetime.fromisoformat(a["occurredOn"]).replace(tzinfo=ny)
+            # Via UTC, so the hours are real hours across a clock change.
+            end = start.astimezone(timezone.utc) + timedelta(hours=hours)
+            until = end.strftime("%Y-%m-%dT%H:%M:%SZ")
+        status[a["waterbody"]["name"]] = until
+    (DATA / "latest_status.json").write_text(json.dumps(
+        {"polled": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "until": status},
+        indent=0, sort_keys=True))
+
+
+def main():
+    t, waterbodies, sensors, advisories, complete = poll_until_complete()
 
     sn_rows = [{
         "poll_time_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -141,18 +218,10 @@ def main():
         })
 
     # DEP's own computed advisories (the authoritative record).
-    # Only waterbodies currently ON advisory appear in these responses;
-    # absence from the list means no advisory at this poll.
+    # DEP lists every waterbody; one with no advisory has duration 0.
     adv_rows = []
-    for adv_type in ("WQ", "CSO"):
-        try:
-            advisories = requests.get(
-                ENDPOINTS["advisory"], params={"advisoryType": adv_type},
-                headers=HDRS, timeout=30).json()
-        except (requests.RequestException, ValueError) as e:
-            print(f"[warn] advisory {adv_type} fetch failed: {e}")
-            continue
-        for a in advisories:
+    for adv_type in ADV_TYPES:
+        for a in advisories[adv_type]:
             wb = a.get("waterbody") or {}
             adv_rows.append({
                 "poll_time_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -171,7 +240,10 @@ def main():
     append(DATA / f"waterbody_log_{t:%Y-%m}.csv", WB_COLS, wb_rows)
     append(DATA / f"sensor_log_{t:%Y-%m}.csv", SN_COLS, sn_rows)
     print(f"Logged {len(wb_rows)} waterbodies, {len(sn_rows)} sensors, "
-          f"{len(adv_rows)} active advisories.")
+          f"{len(adv_rows)} advisory rows.")
+
+    if complete:
+        write_latest_status(t, advisories["WQ"])
 
     snapshot_model_config(waterbodies, t)
     archive_site_js()

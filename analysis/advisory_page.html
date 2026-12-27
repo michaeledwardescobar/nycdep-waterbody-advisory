@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="How often is each New York City waterbody under a sewage advisory? Status at the last check, history since 2018, and citywide rank for all 45.">
+<title>NYC waterbody advisories: status and history (independent project)</title>
+<!-- Template for analysis/advisory_page.py, which fills in the data near the end. -->
+<style>
+  :root{
+    --ink:#12202b; --soft:#4d616b; --paper:#eef1f0; --panel:#fff; --rule:#c9d2d3;
+    --alert:#c2532b; --link:#1f5f73;
+    --h0:#e6ebeb; --h1:#efb9a2; --h2:#d9805b; --h3:#a83f1b;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans)}
+  a{color:var(--link)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+  header{background:var(--panel);border-bottom:1px solid var(--rule);padding:14px 0 16px}
+  .eyebrow{font:500 12px/1.4 var(--mono);color:var(--alert);margin:0 0 6px}
+  h1{font-size:24px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+  header p{margin:0;color:var(--soft)}
+  h2{font-size:18px;line-height:1.3;margin:0 0 4px}
+  section{background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:16px;margin:14px 0}
+  .hint{color:var(--soft);font-size:14px;margin:0 0 12px}
+  label{display:block;font-weight:600;margin-bottom:6px}
+  select{width:100%;font:16px/1.3 var(--sans);color:var(--ink);background:var(--panel);
+         border:1px solid #81929a;border-radius:4px;padding:11px 12px}
+  :focus-visible{outline:2px solid var(--alert);outline-offset:2px}
+
+  .status{border-left:5px solid #81929a;padding:2px 0 2px 14px;margin:18px 0 4px}
+  .status.on{border-left-color:var(--alert)}
+  .status strong{display:block;font-size:22px;line-height:1.25}
+  .status p{margin:4px 0 0}
+  .status .hint{margin-top:6px}
+
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin:0}
+  .facts dt{color:var(--soft);font-size:14px;line-height:1.35}
+  .facts dd{margin:0;font-size:24px;font-weight:600;line-height:1.25}
+  .facts dd small{font-size:14px;font-weight:400;color:var(--soft)}
+  @media (min-width:620px){.facts{grid-template-columns:repeat(4,1fr)}}
+
+  .bars{display:flex;gap:2px;height:150px;align-items:flex-end}
+  .bars button{flex:1;min-width:0;height:100%;border:0;background:none;padding:0;cursor:pointer;
+       display:flex;flex-direction:column;justify-content:flex-end;align-items:center;color:var(--ink)}
+  .bars .v{font:500 12px/1.5 var(--sans)}
+  .bars .b{width:72%;max-width:34px;background:var(--h2);border-radius:4px 4px 0 0;min-height:1px}
+  .bars .y{font-size:12px;line-height:1.6;color:var(--soft);border-top:1px solid var(--rule);width:100%;text-align:center}
+  .bars button[aria-pressed=true] .b{background:var(--h3)}
+  .bars button[aria-pressed=true] .y{color:var(--ink);font-weight:700}
+
+  .calhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:20px}
+  .calhead h3{margin:0;font-size:16px}
+  .plain{border:0;background:none;padding:6px 0;color:var(--link);text-decoration:underline;font:14px var(--sans);cursor:pointer}
+  #cal{display:block;width:100%;height:auto;margin-top:6px;touch-action:pan-y}
+  .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--soft);margin-top:8px}
+  .key span{display:inline-flex;align-items:center;gap:6px}
+  .key i{width:13px;height:13px;border-radius:2px;display:inline-block}
+  .nodata{background:repeating-linear-gradient(45deg,#fff 0 2px,#81929a 2px 3px);border:1px solid #b3c0c3}
+  #readout{min-height:1.5em;font-size:14px;margin:8px 0 0}
+
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{text-align:left;font-size:13px;font-weight:600;color:var(--soft);padding:4px 8px 6px 0;border-bottom:1px solid var(--rule)}
+  td{padding:8px 8px 8px 0;border-bottom:1px solid #e6ebeb;vertical-align:top}
+  th:last-child,td:last-child{text-align:right;padding-right:0;white-space:nowrap}
+
+  #rank{list-style:none;margin:0;padding:0}
+  #rank button{width:100%;border:0;background:none;text-align:left;font:15px/1.35 var(--sans);color:var(--ink);
+       padding:8px 6px;cursor:pointer;display:grid;grid-template-columns:28px 1fr 52px;gap:0 8px;align-items:center;border-radius:4px}
+  #rank button:hover{background:#f4f6f5}
+  #rank button[aria-current=true]{background:#fbeee8;font-weight:600}
+  #rank .no{color:var(--soft);font-weight:400;font-size:13px}
+  #rank .p{text-align:right}
+  #rank .t{grid-column:2/4;height:6px;margin-top:4px}
+  #rank .t i{display:block;height:100%;background:var(--h2);border-radius:0 3px 3px 0;min-width:1px}
+  #rank .on{color:var(--alert);font-weight:600;font-size:13px;white-space:nowrap}
+  .notes li{margin-bottom:8px}
+  .notes ul{padding-left:20px;margin:8px 0 0}
+  footer{color:var(--soft);font-size:14px;padding:4px 0 32px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <p class="eyebrow">Independent project, not affiliated with NYC DEP</p>
+  <h1>Which New York City waters are under a sewage advisory?</h1>
+  <p>Rain can push sewage into the city's creeks, rivers and bays. Choose a waterbody to see
+    its sewage advisory at our last check and its history since 2018.
+    <a href="rainfall.html">See the rainfall map</a></p>
+</div></header>
+
+<div class="wrap">
+  <section aria-label="Choose a waterbody">
+    <label for="pick">Waterbody</label>
+    <select id="pick"></select>
+    <div id="status" class="status" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2 id="factsh"></h2>
+    <p class="hint" id="factshint"></p>
+    <dl class="facts" id="facts"></dl>
+  </section>
+
+  <section>
+    <h2>Share of each year under advisory</h2>
+    <p class="hint">Tap a year to see it day by day.</p>
+    <div class="bars" id="bars"></div>
+    <div class="calhead"><h3 id="caltitle"></h3><button class="plain" id="calreset">Last 12 months</button></div>
+    <svg id="cal" role="img"></svg>
+    <div class="key">
+      <span><i style="background:var(--h0)"></i>None</span>
+      <span><i style="background:var(--h1)"></i>Under 12 hours</span>
+      <span><i style="background:var(--h2)"></i>12 to 23 hours</span>
+      <span><i style="background:var(--h3)"></i>All day</span>
+      <span id="keyout"><i class="nodata"></i>Rain gauge out</span>
+    </div>
+    <p id="readout" aria-live="polite"></p>
+  </section>
+
+  <section>
+    <h2>Latest advisories</h2>
+    <p class="hint" id="recenthint"></p>
+    <table><thead><tr><th>Started</th><th>Ended</th><th>Length</th></tr></thead><tbody id="recent"></tbody></table>
+  </section>
+
+  <section>
+    <h2>All 45 waterbodies, ranked</h2>
+    <p class="hint" id="rankhint"></p>
+    <ol id="rank"></ol>
+  </section>
+
+  <section class="notes">
+    <h2>What this does and doesn't tell you</h2>
+    <ul>
+      <li><strong>No advisory doesn't mean clean water.</strong> DEP's advisories are predicted from
+        rainfall, not water tests. They miss things rain doesn't cause, such as a broken pipe.</li>
+      <li><strong>The status is DEP's own, as of our last check.</strong> Checks are usually several hours
+        apart, so look at <a href="https://nycwaterbodyadvisory.azurewebsites.net/">DEP's dashboard</a>
+        before you go in the water.</li>
+      <li><strong>The history is a reconstruction.</strong> DEP doesn't publish past advisories. This
+        applies DEP's current rules to its own rain gauge records since 2018, so it may differ from what DEP
+        posted at the time. It covers water quality advisories only.</li>
+      <li><strong>Times in the history can run an hour later than DEP's.</strong> DEP labels each hour by its
+        start; the history counts from when the hour finishes.</li>
+      <li>Periods when a rain gauge was out are left out, not counted as dry.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span id="built"></span>
+    <a href="https://github.com/michaeledwardescobar/nycdep-waterbody-advisory">Data, code and methods on GitHub</a>
+  </footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const STATUS_URL = "https://raw.githubusercontent.com/michaeledwardescobar/nycdep-waterbody-advisory/main/data/latest_status.json";
+const $ = id => document.getElementById(id);
+const H = 3600e3, D = 24 * H, STALE = 24 * H;
+const EPOCH = Date.UTC(2018, 0, 1);          // history times are New York wall-clock, held as UTC
+const wall = h => new Date(EPOCH + h * H);
+const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmtW = (d, o) => d.toLocaleString("en-US", { timeZone: "UTC", ...o });
+const fmtNY = d => d.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: d.getUTCMinutes() ? "2-digit" : undefined });
+const span = h => h < 48 ? h + (h === 1 ? " hour" : " hours") : (Math.round(h / 24 * 10) / 10) + " days";
+const ago = ms => { const m = Math.max(0, Math.round(ms / 6e4)); if (m < 60) return m + " min ago"; const h = Math.round(m / 60); return h < 48 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago"; };
+const BY = Object.fromEntries(DATA.bodies.map(b => [slug(b.n), b]));
+const lastDay = Math.floor((DATA.endHour - 1) / 24);
+let status = DATA.status, cur, calYear = null;
+
+/* ---- status ---- */
+// DEP names the end hour by its start, so an advisory is treated as running until that hour is over.
+function state(b) {
+  if (!status.polled || !(b.n in status.until)) return { k: "none" };
+  const polled = new Date(status.polled), u = status.until[b.n] && new Date(status.until[b.n]);
+  if (Date.now() - polled > STALE) return { k: "stale", polled, u };
+  if (!u) return { k: "off", polled };
+  return { k: Date.now() < +u + H ? "on" : "ended", polled, u };
+}
+function drawStatus() {
+  const s = state(cur), box = $("status"); box.textContent = "";
+  box.className = "status" + (s.k === "on" ? " on" : "");
+  const say = (head, body) => { box.append(el("strong", "", head)); if (body) box.append(el("p", "", body)); };
+  if (s.k === "on") say("⚠ Under advisory", "DEP expects it to end around " + fmtNY(s.u) + ". More rain can extend it.");
+  else if (s.k === "off") say("No advisory at our last check", "That isn't a promise the water is clean. Rain since then could have started one.");
+  else if (s.k === "ended") say("Advisory was due to end " + fmtNY(s.u), "We haven't checked again since, so it may have been extended.");
+  else say("No recent status", "Our last check is more than a day old or missing.");
+  const p = el("p", "hint");
+  if (s.polled) p.append("Checked " + fmtNY(s.polled) + " (" + ago(Date.now() - s.polled) + "). ");
+  const a = el("a", "", "See DEP's live dashboard"); a.href = "https://nycwaterbodyadvisory.azurewebsites.net/";
+  p.append(a); box.append(p);
+}
+
+/* ---- facts ---- */
+function drawFacts() {
+  $("factsh").textContent = cur.n + " since 2018";
+  $("factshint").textContent = "An advisory starts when a storm drops at least " + cur.thr + " inches of rain on DEP's " + DATA.gauges[cur.g] + " gauge.";
+  const f = $("facts"); f.textContent = "";
+  for (const [k, v, s] of [["Time under advisory", cur.pct + "%"], ["Citywide rank", "#" + cur.rank, " of 45"],
+                           ["Advisories a year", String(cur.per)], ["Typical length", span(cur.med)]]) {
+    const d = el("div"), dd = el("dd", "", v); if (s) dd.append(el("small", "", s));
+    d.append(el("dt", "", k), dd); f.append(d);
+  }
+}
+
+/* ---- year bars ---- */
+function drawBars() {
+  const max = Math.max(...cur.yr.filter(v => v != null), 1), box = $("bars"); box.textContent = "";
+  DATA.years.forEach((y, i) => {
+    const v = cur.yr[i], b = el("button"); b.type = "button";
+    b.setAttribute("aria-pressed", calYear === y);
+    b.setAttribute("aria-label", y + ": " + (v == null ? "not enough gauge data" : v + "% of the time under advisory") + ". Show day by day.");
+    b.append(el("span", "v", v == null ? "–" : Math.round(v) + "%"));
+    const bar = el("span", "b"); bar.style.height = v == null ? "0" : (v / max * 105) + "px"; if (v == null) bar.style.minHeight = "0";
+    b.append(bar, el("span", "y", "’" + String(y).slice(2)));
+    b.onclick = () => { calYear = y; drawBars(); drawCal(); };
+    box.append(b);
+  });
+}
+
+/* ---- calendar: one row per month, one column per day ---- */
+function hoursByDay() {
+  const m = new Map();
+  for (const [s, d] of cur.ep) for (let h = s, e = Math.min(s + d, DATA.endHour); h < e;) {
+    const day = Math.floor(h / 24), n = Math.min(e, (day + 1) * 24) - h; m.set(day, (m.get(day) || 0) + n); h += n;
+  }
+  return m;
+}
+function drawCal() {
+  const NS = "http://www.w3.org/2000/svg", svg = $("cal"), hrs = hoursByDay(), gaps = DATA.out[cur.g] || [];
+  const last = wall(lastDay * 24), months = [];
+  for (let i = 0; i < 12; i++) months.push(calYear ? new Date(Date.UTC(calYear, i, 1)) : new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - 11 + i, 1)));
+  const c = 10, g = 1.4, L = 27, T = 11, W = L + 31 * (c + g), Ht = T + 12 * (c + g + 2);
+  svg.setAttribute("viewBox", `0 0 ${W} ${Ht}`); svg.textContent = "";
+  $("caltitle").textContent = calYear ? "Day by day, " + calYear : "Day by day, last 12 months";
+  $("calreset").hidden = !calYear;
+  const mk = (t, a, x) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (x) e.textContent = x; svg.append(e); return e; };
+  mk("defs", {}).innerHTML = '<pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#fff"/><rect width="0.9" height="3" fill="#81929a"/></pattern>';
+  for (const d of [1, 10, 20, 31]) mk("text", { x: L + (d - 1) * (c + g) + c / 2, y: 7, "font-size": 8, fill: "#4d616b", "text-anchor": "middle" }, d);
+  let days = 0, any = false;
+  months.forEach((m0, r) => {
+    const y = T + r * (c + g + 2);
+    mk("text", { x: 0, y: y + 8, "font-size": 9, fill: "#4d616b" }, fmtW(m0, { month: "short" }));
+    for (let d = 1; d <= 31; d++) {
+      const t = Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth(), d);
+      if (new Date(t).getUTCMonth() !== m0.getUTCMonth()) break;
+      const day = Math.round((t - EPOCH) / D); if (day > lastDay) break;
+      const h = hrs.get(day) || 0, out = gaps.some(([a, b]) => day >= a && day <= b);
+      if (h) days++; if (out && !h) any = true;
+      const cell = mk("rect", { x: L + (d - 1) * (c + g), y, width: c, height: c, rx: 1.5,
+        fill: h >= 24 ? "#a83f1b" : h >= 12 ? "#d9805b" : h ? "#efb9a2" : out ? "url(#hatch)" : "#e6ebeb" });
+      cell.dataset.t = fmtW(new Date(t), { weekday: "short", month: "short", day: "numeric", year: "numeric" }) + ": " +
+        (h ? (h >= 24 ? "under advisory all day" : span(h) + " under advisory") : out ? "rain gauge out, no estimate" : "no advisory");
+    }
+  });
+  $("keyout").hidden = !any;
+  svg.setAttribute("aria-label", cur.n + ": " + days + " days with an advisory, " + (calYear || "last 12 months"));
+  $("readout").textContent = days + " days had an advisory. Tap a day for details.";
+}
+function readDay(e) { const t = e.target.dataset && e.target.dataset.t; if (t) $("readout").textContent = t; }
+$("cal").addEventListener("click", readDay); $("cal").addEventListener("pointermove", readDay);
+$("calreset").onclick = () => { calYear = null; drawBars(); drawCal(); };
+
+/* ---- recent list ---- */
+function drawRecent() {
+  $("recenthint").textContent = "Reconstructed from rain data through " + fmtW(wall(DATA.endHour), { month: "long", day: "numeric", year: "numeric" }) + ".";
+  const o = { month: "short", day: "numeric", hour: "numeric" }, tb = $("recent"); tb.textContent = "";
+  for (const [s, d] of cur.ep.slice(-8).reverse()) {
+    const tr = el("tr"), open = s + d > DATA.endHour, y = wall(s).getUTCFullYear() !== wall(DATA.endHour).getUTCFullYear() ? { year: "numeric" } : {};
+    tr.append(el("td", "", fmtW(wall(s), { ...o, ...y })), el("td", "", (open ? "Expected " : "") + fmtW(wall(s + d), { ...o, ...y })), el("td", "", span(d)));
+    tb.append(tr);
+  }
+}
+
+/* ---- ranking ---- */
+function drawRank() {
+  const on = DATA.bodies.filter(b => state(b).k === "on").length, known = !["none", "stale"].includes(state(cur).k);
+  $("rankhint").textContent = "By share of time under advisory since 2018. " + (known ? (on ? on + (on === 1 ? " is" : " are") + " under advisory as of our last check." : "None were under advisory at our last check.") : "");
+  const ol = $("rank"), max = DATA.bodies[0].pct; ol.textContent = "";
+  for (const b of DATA.bodies) {
+    const li = el("li"), x = el("button"); x.type = "button"; if (b === cur) x.setAttribute("aria-current", "true");
+    const n = el("span", "", b.n); if (state(b).k === "on") n.append(" ", el("span", "on", "⚠ now"));
+    const t = el("span", "t"), i = el("i"); i.style.width = b.pct / max * 100 + "%"; t.append(i);
+    x.append(el("span", "no", b.rank), n, el("span", "p", b.pct + "%"), t);
+    x.onclick = () => { choose(slug(b.n)); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+    li.append(x); ol.append(li);
+  }
+}
+
+function choose(id, keepUrl) {
+  cur = BY[id]; $("pick").value = id;
+  if (!keepUrl) history.replaceState(null, "", "#" + id);
+  try { localStorage.setItem("waterbody", id); } catch (e) {}
+  drawStatus(); drawFacts(); drawBars(); drawCal(); drawRecent(); drawRank();
+}
+for (const b of [...DATA.bodies].sort((a, b) => a.n.localeCompare(b.n))) { const o = el("option", "", b.n); o.value = slug(b.n); $("pick").append(o); }
+$("pick").onchange = e => choose(e.target.value);
+addEventListener("hashchange", () => { const id = location.hash.slice(1); if (BY[id]) choose(id, true); });
+let saved; try { saved = localStorage.getItem("waterbody"); } catch (e) {}
+choose([location.hash.slice(1), saved, "newtown-creek-upper"].find(id => BY[id]), true);
+$("built").textContent = "Page built " + fmtNY(new Date(DATA.built)) + ". ";
+
+fetch(STATUS_URL, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(s => {
+  if (s && s.polled && s.until && (!status.polled || s.polled > status.polled)) { status = s; drawStatus(); drawRank(); }
+}).catch(() => {});
+setInterval(() => { drawStatus(); }, 6e4);
+</script>
+</body>
+</html>

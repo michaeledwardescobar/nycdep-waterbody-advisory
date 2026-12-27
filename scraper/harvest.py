@@ -27,6 +27,9 @@ CANDIDATE_SIZES = [768, 384, 96]
 MAX_PAGES = 30000
 SLEEP = 0.1
 TIME_BUDGET_SEC = int(os.environ.get("HARVEST_BUDGET_SEC", 280 * 60))
+# The daily top-up sets this to 0 and commits everything once at the end;
+# the long manual backfill leaves it on so a timeout loses nothing.
+CHECKPOINT = os.environ.get("HARVEST_CHECKPOINT", "1") != "0"
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "data" / "rain_history"
 META = OUT_DIR / "_meta.json"
@@ -124,6 +127,8 @@ def git(*args):
 def checkpoint(msg):
     """Commit and push whatever is harvested so far. Best-effort:
     a failed push never aborts the harvest."""
+    if not CHECKPOINT:
+        return
     git("add", "-A", str(OUT_DIR.relative_to(ROOT)))
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT
                       ).returncode == 0:

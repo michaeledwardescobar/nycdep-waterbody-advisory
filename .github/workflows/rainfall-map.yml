@@ -1,38 +1,38 @@
-# .github/workflows/rainfall-map.yml
+# Builds the public site and publishes it to GitHub Pages:
+#   index.html     the advisory page
+#   rainfall.html  the rainfall map
 #
-# Rebuilds the rainfall map whenever gauge data changes, on a daily schedule, and on
+# Runs at the end of every daily refresh, whenever the page code changes, and on
 # demand. "Run workflow" is a button in the GitHub mobile app, so you can trigger a
 # rebuild from your phone and open the result a minute later.
 #
-# Publishes to GitHub Pages. Pages on a private repo needs GitHub Pro or Team — if the
-# repo is private and you're on the free plan, delete the `deploy` job and use the
-# artifact from the `build` job instead.
+# (The file keeps its old name so its run history stays in one place.)
 
-name: Rainfall map
+name: Publish site
 
 on:
-  schedule:
-    - cron: "20 11 * * *"          # 11:20 UTC daily — after the overnight gauge pull
-  workflow_dispatch:                # the "Run workflow" button
+  workflow_call: {}                 # called by refresh-analysis.yml
+  workflow_dispatch: {}             # the "Run workflow" button
   push:
+    branches: [main]
     paths:
-      - "data/rain_history/**"
       - "analysis/rainfall_map.py"
+      - "analysis/advisory_page.py"
+      - "analysis/advisory_page.html"
+      - ".github/workflows/rainfall-map.yml"
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: rainfall-map
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # the latest commit, including the refresh just made
 
       - uses: actions/setup-python@v5
         with:
@@ -40,21 +40,19 @@ jobs:
 
       - run: pip install pandas numpy
 
-      - name: Build map
+      - name: Build advisory page
         run: |
           mkdir -p site
+          python analysis/advisory_page.py --out site/index.html
+
+      - name: Build rainfall map
+        run: |
           python analysis/rainfall_map.py \
             --input data/rain_history \
             --max-rate 6.0 \
             --corroboration 0.05 \
-            --out site/index.html
+            --out site/rainfall.html
           ls -la site/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rainfall-map
-          path: site/index.html
-          retention-days: 30
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -63,6 +61,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
