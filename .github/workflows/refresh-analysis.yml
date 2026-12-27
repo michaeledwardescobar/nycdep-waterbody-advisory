@@ -1,21 +1,25 @@
 name: Refresh analysis
 
+# Once a day: top up the gauge record, rebuild the reconstruction, then
+# rebuild and publish the public site from the result. GitHub often starts
+# scheduled runs hours late; the exact time doesn't matter here.
 on:
   schedule:
-    - cron: "13 6 * * 1"    # Mondays, 6:13 AM UTC (odd minutes dodge load-shedding)
+    - cron: "13 6 * * *"    # daily, 6:13 AM UTC (odd minutes dodge load-shedding)
   workflow_dispatch: {}
 
 permissions:
-  contents: write
-
-concurrency:
-  group: scrape
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: scrape         # shares a lane with the poller; they take turns
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -32,26 +36,32 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
 
       - name: Top up rainfall history
+        env:
+          HARVEST_CHECKPOINT: "0"   # one commit a day, not one per gauge
         run: python scraper/harvest.py
 
       - name: Rebuild analysis outputs
         run: python analysis/reconstruct_all.py
 
-      - name: Sweep retired files
-        run: |
-          git rm -r -q --ignore-unmatch site_js data/raw || true
-
       - name: Commit
         run: |
-          git add -A data/ analysis/
+          git add -A data/ analysis/*.csv
           if git diff --cached --quiet; then
             echo "Nothing new to commit."
             exit 0
           fi
-          git commit -m "refresh: analysis $(date -u +%Y-%m-%d)"
+          git commit -m "refresh: gauges and analysis $(date -u +%Y-%m-%d)"
           if ! git pull --rebase origin "${GITHUB_REF_NAME}"; then
             git rebase --abort
-            echo "Repo changed mid-run; next refresh will catch up."
+            echo "::warning::Repo changed mid-run; next refresh will catch up."
             exit 0
           fi
           git push
+
+  publish:
+    needs: refresh
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/rainfall-map.yml
