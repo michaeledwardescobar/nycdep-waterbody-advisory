@@ -26,7 +26,7 @@ Everything here comes from DEP's publicly served data.
 - `analysis/waterbody_summary.csv` — one line per waterbody: advisories per year, hours per year, percent of time under advisory.
 - `analysis/all_waterbody_episodes.csv` — every reconstructed advisory episode since 2018 (13,000+), with start, end, and duration.
 - `analysis/advisory_page.py` and `analysis/rainfall_map.py` — build the two public pages.
-- `analysis/estimate_cso_volume.py` — tests candidate formulas for DEP's CSO overflow volumes (see Caveats).
+- `analysis/estimate_cso_volume.py` — DEP's CSO overflow volume formula, checked against every volume DEP has served.
 
 **Machinery (GitHub Actions):**
 - *Poll DEP Waterbody Advisories* runs `scraper/scrape.py` to log DEP's live advisories. It is scheduled every 30 minutes, but GitHub delays or skips many scheduled runs: in late 2026 it ran about 3 to 6 times a day. If DEP's list comes back incomplete, which happens just after the top of the hour, the poll waits and tries again.
@@ -44,6 +44,14 @@ For each waterbody, DEP's published parameters define three things:
 
 This reconstruction applies DEP's own rules to DEP's own rainfall record. In December 2026 it was replayed against every complete poll of the live system from July 7 to December 21: across all 45 waterbodies, the remaining advisory hours matched DEP's in 48,258 of 48,285 comparisons (99.9%). Every new poll adds to that record, so any drift between this model and DEP's live output can be checked.
 
+### Sewer overflow (CSO) volumes
+
+DEP's feed also estimates a combined sewer overflow volume for 32 of the waterbodies. That formula isn't documented publicly as far as we've found, but it can be recovered from the data:
+
+*volume = a + b·D + c·T + d·D² + e·T² + f·D·T*
+
+*D* is the storm's rainfall so far in inches, *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces about 98% of the 2,240 volumes logged from July to December 2026 to within 0.01. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses. The feed doesn't state the volume's unit.
+
 ## Headline findings (2018–present)
 
 As of December 2026, Upper Newtown Creek is under a water quality advisory about 31% of the time, with roughly 41 episodes a year and a median length of 55 hours. Citywide, the most burdened waterbody is Coney Island Creek (~40% of the time under advisory); the least is Western Long Island Sound (~0.8%). The full, current ranking is on the [advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/) and in `analysis/waterbody_summary.csv`.
@@ -54,7 +62,7 @@ Rain gauges fail, and a dead gauge reads the same as a dry sky. Every gauge here
 
 ## Caveats
 
-This reconstructs what DEP's model *would have declared* and is not an independent measurement of water quality. It covers water quality (WQ) advisories only. DEP's combined sewer overflow (CSO) advisories use a different formula that is only partly decoded: a six-term formula in storm depth and peak intensity explains about 85% of the variation in DEP's published overflow volumes, but overpredicts long, gentle storms.
+This reconstructs what DEP's model *would have declared* and is not an independent measurement of water quality. The published history and pages cover water quality (WQ) advisories only.
 
 ## SPRTK Discharge Reports — Cross-Validation & Data Quality Notes
 

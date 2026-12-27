@@ -1,197 +1,127 @@
 """
-estimate_cso_volume.py — Attempt to decode DEP's CSO volume formula.
+estimate_cso_volume.py — DEP's combined sewer overflow (CSO) volume formula,
+decoded Dec 27, 2026, and a check of it against every volume DEP has served.
 
-DEP's CSO advisory type publishes 6 coefficients per waterbody (the same
-shape as the old ArcGIS layer's A_Curve..F_Curve fields) plus a rainfall
-threshold (0.1in, uniform), a peak-intensity threshold (0.05 in/hr,
-uniform), a volume threshold (0.5, uniform) and a 4-hour storm-clustering
-gap. The equation combining the 6 coefficients has never been published.
+    volume = a + b*D + c*T + d*D^2 + e*T^2 + f*D*T
 
-This script cross-references every logged CSO `volume` reading against
-the rainfall record (depth-so-far and peak-so-far in the current storm,
-using CSO's own 4h gap rule) and scores a handful of *candidate* formula
-shapes using DEP's own published coefficients (zero free parameters —
-this is a falsification test, not a fit). It also reports the best
-achievable fit if the 6 numbers were free parameters, to separate
-"wrong shape" from "right shape, coefficients mean something else."
+  D  storm depth so far, inches, at the waterbody's ONE assigned DEP gauge
+  T  storm duration so far, hours: first rainy hour through last, inclusive
+  a..f  the six coefficients DEP publishes for each waterbody, in that order
 
-Where this stands (Dec 2026, 2,240 observations): the quadratic shape scores
-R2 of about 0.85, but overpredicts long, gentle storms (e.g. Sept 26-28, 2026),
-where DEP's volume falls while rain is still accumulating. DEP is probably not
-using the whole storm's depth. Best lead so far: the wettest 6 hours of the
-storm as the first input and total depth as the second scores about 0.91.
-Neither reproduces DEP's numbers exactly, so the formula is still undecoded.
+  Storm: rainy hours no more than 4 hours apart (DEP's rainEventGap for CSO).
+  Listed when: depth >= 0.1 in, wettest hour >= 0.05 in, volume > 0, and it
+  rained in the last 6 hours. "Duration" is just 6 minus hours since rain.
+  DEP also publishes a 0.5 volume threshold, but does not appear to apply it.
+  DEP doesn't state the volume's unit in this feed.
 
-Usage:  python analysis/estimate_cso_volume.py   (needs scipy)
-Writes:
-  analysis/cso_volume_estimates.csv — full current snapshot, every
-      observation + all candidate predictions (overwritten each run;
-      always reflects everything logged so far, not a diff).
-  analysis/cso_estimator_log.csv — one row APPENDED each run: how many
-      observations existed at that point and how well each candidate
-      formula scored. Run this periodically as advisory_log grows to
-      watch whether R2 for a candidate climbs/stabilizes (shape looks
-      right) or wanders (shape's probably wrong / undecided still).
+How it was found: waterbodies sharing a gauge give several equations in the
+same two unknowns. Solving them backwards showed one pair of values explains
+every waterbody on a gauge, which rules out airport gauges or a mix of gauges.
+Earlier versions of this script assumed the second input was peak intensity
+and read the coefficients in the order D, D^2, peak, peak^2 (R2 about 0.85).
+
+Remaining small misses are storms with readings such as 0.122775 in: DEP seems
+to have revised those hours after computing the volume.
+
+Usage:  python analysis/estimate_cso_volume.py
+Writes: analysis/cso_estimator_log.csv — one row APPENDED per run, so a change
+in DEP's formula would show up as a falling match rate.
 """
 import csv
 import json
-import numpy as np
-import pandas as pd
 from datetime import datetime, timezone
 from pathlib import Path
-from scipy.optimize import curve_fit
+
+import pandas as pd
+
+from reconstruct_all import load_panel
 
 ROOT = Path(__file__).resolve().parent.parent
-GAP_CSO = 4  # DEP's rainEventGap for the CSO advisory type
-LOG_COLS = ["run_time_utc", "n_observations", "n_waterbodies"]
-for _name in ("quadratic_depth_peak", "poly5_depth"):
-    LOG_COLS += [f"{_name}_r2", f"{_name}_rmse"]
+GAP_HR = 4             # storm gap for the CSO advisory type
+ACTIVE_HR = 6          # listed for this long after the last rainy hour
+MIN_DEPTH, MIN_PEAK = 0.1, 0.05
+TOL = 1e-4             # DEP serves 32-bit floats: 0.05 can arrive as 0.0499999
+LOG = ROOT / "analysis" / "cso_estimator_log.csv"
+LOG_COLS = ["run_time_utc", "n_observations", "n_waterbodies", "r2",
+            "matched_pct", "listing_matched_pct"]
 
 
-def append(path, cols, rows):
-    new = not path.exists()
-    with path.open("a", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        if new:
-            w.writeheader()
-        w.writerows(rows)
-
-
-def load_cso_params():
-    cfg = json.loads((ROOT / "data" / "model_config" / "latest.json").read_text())
+def load_rules():
+    """Gauge and six CSO coefficients for each waterbody that has them."""
     rows = []
-    for wb in cfg:
-        cso = next((a for a in wb.get("advisoryTypes", [])
-                    if a.get("shortName") == "CSO"), None)
-        if not cso or not any(cso.get("coefficients", [])):
-            continue
-        a, b, c, d, e, f = cso["coefficients"]
-        rows.append(dict(waterbody=wb["name"], a=a, b=b, c=c, d=d, e=e, f=f))
-    return pd.DataFrame(rows)
+    for wb in json.loads((ROOT / "data/model_config/latest.json").read_text()):
+        cso = next(a for a in wb["advisoryTypes"] if a["shortName"] == "CSO")
+        if any(cso["coefficients"]):
+            rows.append((wb["name"], wb["gauge"], *cso["coefficients"]))
+    return pd.DataFrame(rows, columns=["waterbody", "gauge", *"abcdef"])
 
 
-def load_gauge_map():
-    cfg = json.loads((ROOT / "data" / "model_config" / "latest.json").read_text())
-    return {wb["name"]: wb["gauge"] for wb in cfg}
+def storm_so_far(gauge, at):
+    """Depth, duration, wettest hour and hours since rain, as of `at`."""
+    recent = gauge.loc[at - pd.Timedelta(days=20):at]
+    rain = recent[recent > 0]
+    if rain.empty:
+        return 0.0, 0.0, 0.0, 999.0
+    new = rain.index.to_series().diff() > pd.Timedelta(hours=GAP_HR)
+    storm = rain[new.cumsum() == new.sum()]
+    hour = pd.Timedelta(hours=1)
+    return (storm.sum(), (storm.index[-1] - storm.index[0]) / hour + 1,
+            storm.max(), (at - storm.index[-1]) / hour)
 
 
-def load_rain_panel():
-    series = {}
-    for f in (ROOT / "data" / "rain_history").glob("*.csv"):
-        s = pd.read_csv(f, parse_dates=["occurred_on"]).set_index(
-            "occurred_on")["precip_in"].sort_index()
-        series[f.stem] = s[~s.index.duplicated()]
-    return pd.DataFrame(series)
+def volume(o):
+    """Works on one row or a whole table with columns a..f, depth, hours."""
+    D, T = o["depth"], o["hours"]
+    return (o["a"] + o["b"] * D + o["c"] * T
+            + o["d"] * D**2 + o["e"] * T**2 + o["f"] * D * T)
 
 
-def depth_peak_so_far(gauge_series, at_time):
-    """Depth and peak of the storm-in-progress at `at_time`, using the
-    CSO 4h gap rule, counting only rain up to and including at_time."""
-    window = gauge_series.loc[:at_time]
-    rainy = window[window > 0]
-    if rainy.empty:
-        return 0.0, 0.0
-    gaps = rainy.index.to_series().diff() > pd.Timedelta(hours=GAP_CSO)
-    storm_id = gaps.cumsum()
-    current = rainy[storm_id == storm_id.iloc[-1]]
-    return current.sum(), current.max()
-
-
-CANDIDATES = {
-    # Full quadratic surface in (depth, peak) -- 6 terms, matches 6 coeffs
-    "quadratic_depth_peak": lambda p, d, k: (
-        p.a + p.b * d + p.c * d**2 + p.d_ * k + p.e * k**2 + p.f * d * k),
-    # Degree-5 polynomial in depth alone (matches "A_Curve..F_Curve" naming)
-    "poly5_depth": lambda p, d, k: (
-        p.a + p.b * d + p.c * d**2 + p.d_ * d**3 + p.e * d**4 + p.f * d**5),
-}
-
-
-def score(pred, actual):
-    resid = actual - pred
-    ss_res = np.sum(resid**2)
-    ss_tot = np.sum((actual - actual.mean())**2)
-    r2 = 1 - ss_res / ss_tot if ss_tot > 0 else float("nan")
-    rmse = np.sqrt(np.mean(resid**2))
-    return r2, rmse
+def load_observations(panel):
+    logs = sorted((ROOT / "data").glob("advisory_log_*.csv"))
+    adv = pd.concat(pd.read_csv(f) for f in logs)
+    cso = adv[adv.advisory_type == "CSO"].copy()
+    cso["at"] = pd.to_datetime(cso.occurred_on)
+    cso = cso.drop_duplicates(subset=["waterbody", "at"])
+    # Polls can run ahead of the once-a-day rain record. Scoring those would
+    # compare a real volume with a storm that still looks dry.
+    ahead = cso["at"] > panel.index.max()
+    print(f"Skipping {ahead.sum()} rows newer than the rain record "
+          f"(ends {panel.index.max()})")
+    obs = cso[~ahead].merge(load_rules(), on="waterbody")
+    keys = list(zip(obs.gauge, obs["at"]))
+    storms = {k: storm_so_far(panel[k[0]], k[1]) for k in set(keys)}
+    obs[["depth", "hours", "peak", "since"]] = [storms[k] for k in keys]
+    return obs
 
 
 def main():
-    params = load_cso_params()
-    gauge_of = load_gauge_map()
-    panel = load_rain_panel()
+    panel = load_panel()
+    obs = load_observations(panel)
+    obs["model"] = volume(obs)
 
-    adv_logs = sorted((ROOT / "data").glob("advisory_log_*.csv"))
-    adv = pd.concat(pd.read_csv(f) for f in adv_logs)
-    cso = adv[adv.advisory_type == "CSO"].copy()
-    cso["occurred_on"] = pd.to_datetime(cso.occurred_on)
-    cso = cso[cso.volume > 0]
-    cso = cso.drop_duplicates(subset=["waterbody", "occurred_on"])
+    listed = ((obs.depth >= MIN_DEPTH - TOL) & (obs.peak >= MIN_PEAK - TOL)
+              & (obs.model > 0) & (obs.since < ACTIVE_HR))
+    listing_pct = 100 * (listed == (obs.volume > 0)).mean()
 
-    # Polls run several times a day but gauges are topped up once, so the
-    # newest volumes can be ahead of the rain record. Scoring those would
-    # compare a real volume with a storm that looks dry (fixed Dec 2026).
-    ahead = cso.occurred_on > panel.index.max()
-    print(f"Skipping {ahead.sum()} observations newer than the rain record "
-          f"(ends {panel.index.max()})")
-    cso = cso[~ahead]
+    real = obs[obs.volume > 0]
+    err = (real.model - real.volume).abs()
+    r2 = 1 - (err**2).sum() / ((real.volume - real.volume.mean())**2).sum()
+    matched = 100 * (err < 0.01).mean()
+    print(f"{len(real)} volumes at {real.waterbody.nunique()} waterbodies: "
+          f"R2 = {r2:.5f}, {matched:.1f}% match DEP to within 0.01, "
+          f"largest miss {err.max():.2f}")
+    print(f"{len(obs)} rows: {listing_pct:.2f}% agree on whether DEP lists a volume")
+    if matched < 90:
+        print("::warning::Match rate has dropped; DEP may have changed the formula.")
 
-    rows = []
-    for _, r in cso.iterrows():
-        gauge = gauge_of.get(r.waterbody)
-        if gauge not in panel.columns:
-            continue
-        depth, peak = depth_peak_so_far(panel[gauge], r.occurred_on)
-        rows.append(dict(waterbody=r.waterbody, occurred_on=r.occurred_on,
-                          depth=depth, peak=peak, volume=r.volume))
-    obs = pd.DataFrame(rows).merge(params, on="waterbody", how="inner")
-    obs = obs.rename(columns={"d": "d_"})  # avoid clobbering the 'd' coeff name
-    obs["d"] = obs["depth"]
-    obs["k"] = obs["peak"]
-
-    print(f"Observations usable: {len(obs)} across {obs.waterbody.nunique()} waterbodies\n")
-
-    print("=== Zero-free-parameter test (DEP's published coefficients as-is) ===")
-    log_row = {
-        "run_time_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "n_observations": len(obs),
-        "n_waterbodies": obs.waterbody.nunique(),
-    }
-    for name, fn in CANDIDATES.items():
-        pred = fn(obs, obs.d, obs.k)
-        r2, rmse = score(pred, obs.volume)
-        obs[f"pred_{name}"] = pred
-        log_row[f"{name}_r2"] = round(r2, 4)
-        log_row[f"{name}_rmse"] = round(rmse, 4)
-        print(f"{name:28s} R2={r2:7.3f}  RMSE={rmse:8.3f}")
-
-    log_path = ROOT / "analysis" / "cso_estimator_log.csv"
-    append(log_path, LOG_COLS, [log_row])
-    print(f"Appended run to {log_path}")
-
-    print("\n=== Best achievable fit per waterbody if shape is right but ===")
-    print("=== coefficients are refit freely (needs >=7 points/waterbody) ===")
-    shapes = {
-        "quadratic_depth_peak": lambda X, a, b, c, d_, e, f: (
-            a + b * X[0] + c * X[0]**2 + d_ * X[1] + e * X[1]**2 + f * X[0] * X[1]),
-        "poly5_depth": lambda X, a, b, c, d_, e, f: (
-            a + b * X[0] + c * X[0]**2 + d_ * X[0]**3 + e * X[0]**4 + f * X[0]**5),
-    }
-    for wbname, g in obs.groupby("waterbody"):
-        if len(g) < 7:
-            continue
-        for shape_name, fn in shapes.items():
-            try:
-                popt, _ = curve_fit(fn, (g.d.values, g.k.values), g.volume.values, maxfev=5000)
-                pred = fn((g.d.values, g.k.values), *popt)
-                r2, rmse = score(pred, g.volume.values)
-                print(f"{wbname:35s} {shape_name:22s} n={len(g):3d} R2={r2:7.3f} RMSE={rmse:7.3f}")
-            except RuntimeError:
-                print(f"{wbname:35s} {shape_name:22s} n={len(g):3d}  fit failed to converge")
-
-    out = ROOT / "analysis" / "cso_volume_estimates.csv"
-    obs.drop(columns=["d_"]).to_csv(out, index=False)
-    print(f"\nWrote {out}")
+    new = not LOG.exists()
+    with LOG.open("a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(LOG_COLS)
+        w.writerow([datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    len(real), real.waterbody.nunique(), round(r2, 5),
+                    round(matched, 1), round(listing_pct, 2)])
 
 
 if __name__ == "__main__":

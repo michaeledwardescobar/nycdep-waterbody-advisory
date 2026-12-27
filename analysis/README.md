@@ -65,10 +65,11 @@ Each of the 45 entries describes one waterbody. In plain terms:
 - **A_Curve … F_Curve** — six numbers that were plugged into the old system's
   formula for **Combined Sewer Overflow (CSO) advisories**. These are the
   model's tuning knobs, set individually per waterbody. 
-  We know these six numbers are the formula's inputs, but the exact equation
-  the old system combined them with has not been recovered. It may have
-  predicted overflow volume and duration from storm size, but we cannot state
-  the recipe, only the ingredients. Waterbodies showing all zeros (13 of them)
+  DEP's current system combines six numbers like these as
+  volume = A + B·depth + C·hours + D·depth² + E·hours² + F·depth·hours, using the
+  storm's rainfall in inches and its duration in hours; see
+  `estimate_cso_volume.py`. The old system probably used the same equation, but
+  we have no old volumes to check that against. Waterbodies showing all zeros (13 of them)
   had no CSO curve set at all.
 - **Rainfall_T** — the trigger: how much rain (in inches) a storm needs before
   a CSO advisory starts. It was 0.1 inches for every waterbody.

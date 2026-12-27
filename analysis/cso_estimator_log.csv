@@ -1,4 +1,2 @@
-run_time_utc,n_observations,n_waterbodies,quadratic_depth_peak_r2,quadratic_depth_peak_rmse,poly5_depth_r2,poly5_depth_rmse
-2026-07-23T04:11:42Z,229,31,0.8902,18.8284,0.5938,36.2077
-2026-07-23T04:11:45Z,229,31,0.8902,18.8284,0.5938,36.2077
-2026-12-27T23:11:55Z,2240,32,0.8514,18.724,0.2444,42.2141
+run_time_utc,n_observations,n_waterbodies,r2,matched_pct,listing_matched_pct
+2026-12-27T23:18:49Z,2240,32,1.0,97.7,100.0
