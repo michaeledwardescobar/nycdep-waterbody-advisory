@@ -7,17 +7,15 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import requests
 
-# DEP Waterbody Advisory logger, v2 â€” matched to the real API.
-# The server publishes only (a) rain gauges and (b) the advisory model
-# config per waterbody. Advisories are computed client-side by the
-# dashboard, so we log the inputs and a provisional trigger status here;
-# exact duration math is reproduced in analysis once decoded from the
-# site's JavaScript (archived below into site_js/).
+# DEP Waterbody Advisory logger, v3.
+# Each poll records DEP's own advisories, and the advisory model's rules when
+# DEP changes them. Hourly rain comes from harvest.py. (Until Dec 2026 each
+# poll also logged gauge and waterbody readings; those only repeated the
+# rain history and model config, so they were retired.)
 
 BASE = "https://nycwaterbodyadvisory.azurewebsites.net/"
 ENDPOINTS = {
     "waterbodies": BASE + "api/waterbodies",
-    "sensors": BASE + "api/sensors",
     "advisory": BASE + "api/advisory",
 }
 HERE = Path(__file__).resolve().parent
@@ -26,10 +24,6 @@ DATA = ROOT / "data"
 HDRS = {"User-Agent": "Mozilla/5.0 (personal research logger)",
         "Accept": "application/json, text/plain, */*"}
 
-WB_COLS = ["poll_time_utc", "waterbody", "wbid", "sensor_id", "rain_24h_in",
-           "wq_threshold_in", "wq_coeff_a", "wq_coeff_b",
-           "cso_threshold_in", "provisional_on_advisory"]
-SN_COLS = ["poll_time_utc", "sensor_id", "sensor_name", "rain_24h_in", "active"]
 ADV_COLS = ["poll_time_utc", "advisory_type", "waterbody", "wb_api_id",
             "wb_class", "rain_gauge", "occurred_on", "duration_hr", "volume"]
 
@@ -50,13 +44,6 @@ def fetch_json(url, params=None):
     return r.json()
 
 
-def advisory_type(wb, short):
-    for at in wb.get("advisoryTypes") or []:
-        if at.get("shortName") == short:
-            return at
-    return {}
-
-
 def append(path, cols, rows):
     new = not path.exists()
     with path.open("a", newline="") as f:
@@ -67,8 +54,9 @@ def append(path, cols, rows):
 
 
 def snapshot_model_config(waterbodies, t):
-    """Keep one copy of the model rulebook; save a new dated copy only
-    when DEP changes it (ignoring volatile fields like createdOn)."""
+    """Keep one copy of the model rulebook, including which rain gauge each
+    waterbody uses; save a new dated copy only when DEP changes it (ignoring
+    volatile fields like createdOn). reconstruct_all.py reads latest.json."""
     def strip(o):
         if isinstance(o, dict):
             return {k: strip(v) for k, v in sorted(o.items())
@@ -76,16 +64,23 @@ def snapshot_model_config(waterbodies, t):
         if isinstance(o, list):
             return [strip(x) for x in o]
         return o
-    canon = json.dumps(strip(waterbodies), sort_keys=True)
     cfg_dir = DATA / "model_config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     latest = cfg_dir / "latest.json"
-    if latest.exists() and latest.read_text() == canon:
+    old = latest.read_text() if latest.exists() else None
+    known = {w["name"]: w.get("gauge") for w in json.loads(old)} if old else {}
+    rules = strip(waterbodies)
+    for rule, wb in zip(rules, waterbodies):
+        # If DEP briefly omits the gauge, keep the last one we knew.
+        rule["gauge"] = ((wb.get("activeSensor") or {}).get("id")
+                         or known.get(wb.get("name")))
+    canon = json.dumps(rules, sort_keys=True)
+    if canon == old:
         return
     latest.write_text(canon)
     (cfg_dir / f"config_{t:%Y%m%dT%H%M%SZ}.json").write_text(
         json.dumps(waterbodies, indent=1))
-    print("Model config changed (or first run) â€” snapshot saved.")
+    print("Model config changed (or first run): snapshot saved.")
 
 
 def archive_site_js():
@@ -126,9 +121,8 @@ def poll_once():
     """One full snapshot, everything fetched together so it shares one time."""
     t = datetime.now(timezone.utc)
     waterbodies = fetch_json(ENDPOINTS["waterbodies"])
-    sensors = fetch_json(ENDPOINTS["sensors"])
     advisories = {k: fetch_advisories(k) for k in ADV_TYPES}
-    return t, waterbodies, sensors, advisories
+    return t, waterbodies, advisories
 
 
 def is_complete(waterbodies, advisories):
@@ -138,16 +132,16 @@ def is_complete(waterbodies, advisories):
 
 def poll_until_complete():
     """Retry until DEP's list is complete. If it never is, return the last
-    snapshot anyway (the gauge readings are still good) and flag the run."""
+    snapshot anyway and flag the run."""
     snap = error = None
     for i in range(1, MAX_TRIES + 1):
         try:
             snap = poll_once()
             error = None
-            if is_complete(snap[1], snap[3]):
+            if is_complete(snap[1], snap[2]):
                 return (*snap, True)
             print(f"[retry {i}/{MAX_TRIES}] incomplete advisory list: "
-                  + ", ".join(f"{k} {len(snap[3][k])}/{len(snap[1])}"
+                  + ", ".join(f"{k} {len(snap[2][k])}/{len(snap[1])}"
                               for k in ADV_TYPES))
         except (requests.RequestException, ValueError) as e:
             error = e
@@ -183,39 +177,7 @@ def write_latest_status(t, wq):
 
 
 def main():
-    t, waterbodies, sensors, advisories, complete = poll_until_complete()
-
-    sn_rows = [{
-        "poll_time_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "sensor_id": s.get("id"),
-        "sensor_name": s.get("name"),
-        "rain_24h_in": round(float(s.get("accumulatedLast24Hours") or 0), 4),
-        "active": s.get("active"),
-    } for s in sensors]
-
-    wb_rows = []
-    for wb in waterbodies:
-        wq = advisory_type(wb, "WQ")
-        cso = advisory_type(wb, "CSO")
-        sensor = wb.get("activeSensor") or {}
-        rain = round(float(sensor.get("accumulatedLast24Hours") or 0), 4)
-        wq_thr = wq.get("rainfallThreshold")
-        coeffs = wq.get("coefficients") or [None, None]
-        wb_rows.append({
-            "poll_time_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "waterbody": wb.get("name"),
-            "wbid": wb.get("wbid"),
-            "sensor_id": sensor.get("id"),
-            "rain_24h_in": rain,
-            "wq_threshold_in": wq_thr,
-            "wq_coeff_a": coeffs[0] if len(coeffs) > 0 else None,
-            "wq_coeff_b": coeffs[1] if len(coeffs) > 1 else None,
-            "cso_threshold_in": cso.get("rainfallThreshold"),
-            # Provisional: 24-h rain at the gauge meets/exceeds the WQ
-            # trigger. The exact DEP logic uses storm-event depth with a
-            # 6-h gap; this proxy is refined in analysis.
-            "provisional_on_advisory": (wq_thr is not None and rain >= wq_thr),
-        })
+    t, waterbodies, advisories, complete = poll_until_complete()
 
     # DEP's own computed advisories (the authoritative record).
     # DEP lists every waterbody; one with no advisory has duration 0.
@@ -237,15 +199,12 @@ def main():
     if adv_rows:
         append(DATA / f"advisory_log_{t:%Y-%m}.csv", ADV_COLS, adv_rows)
 
-    append(DATA / f"waterbody_log_{t:%Y-%m}.csv", WB_COLS, wb_rows)
-    append(DATA / f"sensor_log_{t:%Y-%m}.csv", SN_COLS, sn_rows)
-    print(f"Logged {len(wb_rows)} waterbodies, {len(sn_rows)} sensors, "
-          f"{len(adv_rows)} advisory rows.")
+    print(f"Logged {len(adv_rows)} advisory rows for "
+          f"{len(waterbodies)} waterbodies.")
 
     if complete:
         write_latest_status(t, advisories["WQ"])
-
-    snapshot_model_config(waterbodies, t)
+        snapshot_model_config(waterbodies, t)
     archive_site_js()
 
 

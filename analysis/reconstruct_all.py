@@ -25,6 +25,8 @@ Creek method:
 Usage:  python analysis/reconstruct_all.py
 Writes: analysis/waterbody_summary.csv, analysis/all_waterbody_episodes.csv
 """
+import json
+
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -35,11 +37,15 @@ GAP = 6
 
 
 def load_params():
-    logs = sorted((ROOT / "data").glob("waterbody_log_*.csv"))
-    wb = pd.concat(pd.read_csv(f) for f in logs)
-    wb = wb.drop_duplicates(subset=["waterbody"], keep="last")
-    return wb[["waterbody", "sensor_id", "wq_threshold_in",
-               "wq_coeff_a", "wq_coeff_b"]].dropna()
+    """DEP's current WQ rule for each waterbody, kept current by scrape.py."""
+    rows = []
+    for w in json.loads((ROOT / "data/model_config/latest.json").read_text()):
+        wq = next(a for a in w["advisoryTypes"] if a["shortName"] == "WQ")
+        a, b = wq["coefficients"][:2]
+        rows.append(dict(waterbody=w["name"], sensor_id=w["gauge"],
+                         wq_threshold_in=wq["rainfallThreshold"],
+                         wq_coeff_a=a, wq_coeff_b=b))
+    return pd.DataFrame(rows).dropna()
 
 
 def load_panel():
