@@ -15,7 +15,14 @@ this is a falsification test, not a fit). It also reports the best
 achievable fit if the 6 numbers were free parameters, to separate
 "wrong shape" from "right shape, coefficients mean something else."
 
-Usage:  python analysis/estimate_cso_volume.py
+Where this stands (Dec 2026, 2,240 observations): the quadratic shape scores
+R2 of about 0.85, but overpredicts long, gentle storms (e.g. Sept 26-28, 2026),
+where DEP's volume falls while rain is still accumulating. DEP is probably not
+using the whole storm's depth. Best lead so far: the wettest 6 hours of the
+storm as the first input and total depth as the second scores about 0.91.
+Neither reproduces DEP's numbers exactly, so the formula is still undecoded.
+
+Usage:  python analysis/estimate_cso_volume.py   (needs scipy)
 Writes:
   analysis/cso_volume_estimates.csv — full current snapshot, every
       observation + all candidate predictions (overwritten each run;
@@ -64,10 +71,8 @@ def load_cso_params():
 
 
 def load_gauge_map():
-    logs = sorted((ROOT / "data").glob("waterbody_log_*.csv"))
-    wb = pd.concat(pd.read_csv(f) for f in logs)
-    wb = wb.drop_duplicates(subset=["waterbody"], keep="last")
-    return wb.set_index("waterbody")["sensor_id"].to_dict()
+    cfg = json.loads((ROOT / "data" / "model_config" / "latest.json").read_text())
+    return {wb["name"]: wb["gauge"] for wb in cfg}
 
 
 def load_rain_panel():
@@ -122,6 +127,14 @@ def main():
     cso["occurred_on"] = pd.to_datetime(cso.occurred_on)
     cso = cso[cso.volume > 0]
     cso = cso.drop_duplicates(subset=["waterbody", "occurred_on"])
+
+    # Polls run several times a day but gauges are topped up once, so the
+    # newest volumes can be ahead of the rain record. Scoring those would
+    # compare a real volume with a storm that looks dry (fixed Dec 2026).
+    ahead = cso.occurred_on > panel.index.max()
+    print(f"Skipping {ahead.sum()} observations newer than the rain record "
+          f"(ends {panel.index.max()})")
+    cso = cso[~ahead]
 
     rows = []
     for _, r in cso.iterrows():

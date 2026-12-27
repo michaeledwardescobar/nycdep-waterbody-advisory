@@ -19,9 +19,7 @@ Everything here comes from DEP's publicly served data.
 - `data/rain_history/` — hourly rainfall at all 14 DEP treatment-plant rain gauges, January 2018 to present, topped up daily. These are the exact gauges the advisory model uses.
 - `data/advisory_log_*.csv` — DEP's own computed advisories (waterbody, type, remaining duration) at each poll.
 - `data/latest_status.json` — when each current advisory is due to end, from the latest complete poll. The advisory page reads this.
-- `data/waterbody_log_*.csv` — each waterbody's rainfall reading, advisory threshold, and model coefficients at each poll.
-- `data/sensor_log_*.csv` — each gauge's 24-hour rainfall total at each poll.
-- `data/model_config/` — the advisory model's parameters (thresholds, coefficients, storm-gap definitions), with a dated snapshot kept whenever DEP changes them.
+- `data/model_config/` — the advisory model's parameters (thresholds, coefficients, storm-gap definitions, and each waterbody's rain gauge), with a dated snapshot kept whenever DEP changes them.
 
 **Analysis:**
 - `analysis/reconstruct_all.py` — reconstructs the advisory history for all 45 waterbodies, with automated quality control.
@@ -31,7 +29,7 @@ Everything here comes from DEP's publicly served data.
 - `analysis/estimate_cso_volume.py` — tests candidate formulas for DEP's CSO overflow volumes (see Caveats).
 
 **Machinery (GitHub Actions):**
-- *Poll DEP Waterbody Advisories* runs `scraper/scrape.py` to log rainfall and live advisories. It is scheduled every 30 minutes, but GitHub delays or skips many scheduled runs: in late 2026 it ran about 3 to 6 times a day. If DEP's list comes back incomplete, which happens just after the top of the hour, the poll waits and tries again.
+- *Poll DEP Waterbody Advisories* runs `scraper/scrape.py` to log DEP's live advisories. It is scheduled every 30 minutes, but GitHub delays or skips many scheduled runs: in late 2026 it ran about 3 to 6 times a day. If DEP's list comes back incomplete, which happens just after the top of the hour, the poll waits and tries again.
 - *Refresh analysis* runs daily: it tops up the rainfall archive with `scraper/harvest.py`, rebuilds the reconstruction, and publishes the site.
 - *Publish site* rebuilds the two pages on its own, whenever their code changes or on demand.
 - *Harvest rainfall history* tops up the rainfall archive on demand.
@@ -56,7 +54,7 @@ Rain gauges fail, and a dead gauge reads the same as a dry sky. Every gauge here
 
 ## Caveats
 
-This reconstructs what DEP's model *would have declared* and is not an independent measurement of water quality. It covers water quality (WQ) advisories only. DEP's combined sewer overflow (CSO) advisories use a different formula that is only partly decoded: a six-term formula in storm depth and peak intensity explains about 86% of the variation in DEP's published overflow volumes, but overpredicts long, gentle storms.
+This reconstructs what DEP's model *would have declared* and is not an independent measurement of water quality. It covers water quality (WQ) advisories only. DEP's combined sewer overflow (CSO) advisories use a different formula that is only partly decoded: a six-term formula in storm depth and peak intensity explains about 85% of the variation in DEP's published overflow volumes, but overpredicts long, gentle storms.
 
 ## SPRTK Discharge Reports — Cross-Validation & Data Quality Notes
 
