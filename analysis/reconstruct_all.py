@@ -44,7 +44,7 @@ def load_params():
 
 def load_panel():
     series = {}
-    for f in RAIN_DIR.glob("*.csv"):
+    for f in sorted(RAIN_DIR.glob("*.csv")):
         s = pd.read_csv(f, parse_dates=["occurred_on"]).set_index(
             "occurred_on")["precip_in"].sort_index()
         series[f.stem] = s[~s.index.duplicated()]
@@ -52,9 +52,13 @@ def load_panel():
 
 
 def qc(panel):
+    # Every gauge is compared with the others' ORIGINAL readings. Comparing
+    # against already-cleaned neighbours would make the result depend on which
+    # file happened to be read first (fixed Dec 2026).
+    raw = panel.copy()
     for g in panel.columns:
-        others = panel.drop(columns=g).median(axis=1)
-        panel.loc[(panel[g] > 3.2) & (others < 0.02), g] = 0.0
+        others = raw.drop(columns=g).median(axis=1)
+        panel.loc[(raw[g] > 3.2) & (others < 0.02), g] = 0.0
         own30 = panel[g].rolling("30D").sum()
         oth30 = others.rolling("30D").sum()
         dead = (own30 < 0.1) & (oth30 > 2.0)
