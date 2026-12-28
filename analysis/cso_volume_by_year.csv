@@ -16,7 +16,7 @@ Bergen Basin,2022,332.9,45,100,489.6,100.0
 Bergen Basin,2023,696.4,51,100,1320.3,100.0
 Bergen Basin,2024,358.6,45,100,553.8,100.0
 Bergen Basin,2025,293.6,37,100,446.5,100.0
-Bergen Basin,2026,534.5,45,100,602.5,100.0
+Bergen Basin,2026,538.5,46,100,606.5,100.0
 Bowery Bay,2018,1011.1,64,100,,
 Bowery Bay,2019,339.2,44,100,343.2,100.0
 Bowery Bay,2020,354.7,40,100,549.9,100.0
@@ -25,7 +25,7 @@ Bowery Bay,2022,349.6,43,100,541.9,100.0
 Bowery Bay,2023,794.3,43,100,1074.4,100.0
 Bowery Bay,2024,568.4,39,100,799.4,100.0
 Bowery Bay,2025,345.6,34,100,505.6,100.0
-Bowery Bay,2026,445.4,39,100,523.8,100.0
+Bowery Bay,2026,450.9,40,100,529.3,100.0
 "Bronx River, Lower",2018,1029.0,51,100,,
 "Bronx River, Lower",2019,865.1,48,100,945.4,100.0
 "Bronx River, Lower",2020,613.5,37,100,982.7,100.0
@@ -34,7 +34,7 @@ Bowery Bay,2026,445.4,39,100,523.8,100.0
 "Bronx River, Lower",2023,1524.6,45,100,2216.9,100.0
 "Bronx River, Lower",2024,896.8,38,100,1284.1,100.0
 "Bronx River, Lower",2025,583.4,31,100,863.7,100.0
-"Bronx River, Lower",2026,855.1,32,100,1009.5,100.0
+"Bronx River, Lower",2026,863.2,33,100,1017.6,100.0
 Coney Island Creek,2018,122.1,60,100,,
 Coney Island Creek,2019,103.6,64,100,41.2,100.0
 Coney Island Creek,2020,83.8,57,100,45.8,100.0
@@ -43,7 +43,7 @@ Coney Island Creek,2022,135.5,39,76,118.3,76.0
 Coney Island Creek,2023,161.3,54,100,110.0,100.0
 Coney Island Creek,2024,91.4,51,100,50.9,100.0
 Coney Island Creek,2025,58.0,44,100,26.1,100.0
-Coney Island Creek,2026,131.8,45,100,119.7,100.0
+Coney Island Creek,2026,132.2,46,100,120.1,100.0
 East River (near Steinway Creek),2018,142.4,80,100,,
 East River (near Steinway Creek),2019,58.2,61,100,77.5,100.0
 East River (near Steinway Creek),2020,59.0,60,100,71.3,100.0
@@ -52,7 +52,7 @@ East River (near Steinway Creek),2022,59.2,58,100,56.6,91.0
 East River (near Steinway Creek),2023,111.1,61,100,104.4,100.0
 East River (near Steinway Creek),2024,84.9,63,100,125.4,100.0
 East River (near Steinway Creek),2025,55.0,52,100,67.7,100.0
-East River (near Steinway Creek),2026,68.4,55,100,77.8,100.0
+East River (near Steinway Creek),2026,69.4,56,100,78.8,100.0
 East River (near Throgs Neck),2018,619.8,66,100,,
 East River (near Throgs Neck),2019,603.3,68,100,423.4,100.0
 East River (near Throgs Neck),2020,441.3,59,100,397.3,100.0
@@ -61,7 +61,7 @@ East River (near Throgs Neck),2022,357.7,58,100,312.1,91.0
 East River (near Throgs Neck),2023,651.2,63,100,611.5,100.0
 East River (near Throgs Neck),2024,529.0,55,100,742.8,100.0
 East River (near Throgs Neck),2025,265.0,39,100,378.3,100.0
-East River (near Throgs Neck),2026,454.7,50,100,500.8,100.0
+East River (near Throgs Neck),2026,461.3,50,100,507.4,100.0
 East River (RFK to Whitestone),2018,1080.7,53,100,,
 East River (RFK to Whitestone),2019,1030.4,59,100,862.1,100.0
 East River (RFK to Whitestone),2020,719.0,46,100,780.5,100.0
@@ -70,7 +70,7 @@ East River (RFK to Whitestone),2022,563.4,44,100,576.9,91.0
 East River (RFK to Whitestone),2023,1212.3,48,100,1275.7,100.0
 East River (RFK to Whitestone),2024,940.8,42,100,1703.5,100.0
 East River (RFK to Whitestone),2025,425.0,34,100,719.9,100.0
-East River (RFK to Whitestone),2026,824.3,35,100,925.0,100.0
+East River (RFK to Whitestone),2026,835.5,36,100,936.2,100.0
 "East River, Lower",2018,3394.1,50,100,,
 "East River, Lower",2019,2976.4,52,100,2202.6,100.0
 "East River, Lower",2020,1890.8,36,100,1849.4,100.0
@@ -79,7 +79,7 @@ East River (RFK to Whitestone),2026,824.3,35,100,925.0,100.0
 "East River, Lower",2023,4273.5,42,100,4123.1,100.0
 "East River, Lower",2024,5834.6,50,100,5813.7,100.0
 "East River, Lower",2025,1830.9,35,100,1658.9,100.0
-"East River, Lower",2026,3313.3,36,100,3254.5,100.0
+"East River, Lower",2026,3337.7,37,100,3278.9,100.0
 Eastchester Bay,2018,111.3,53,100,,
 Eastchester Bay,2019,93.2,54,100,68.3,100.0
 Eastchester Bay,2020,66.9,42,100,63.7,100.0
@@ -88,7 +88,7 @@ Eastchester Bay,2022,88.8,48,100,85.4,100.0
 Eastchester Bay,2023,217.0,47,100,307.3,100.0
 Eastchester Bay,2024,105.9,40,100,117.5,100.0
 Eastchester Bay,2025,62.4,34,100,56.7,100.0
-Eastchester Bay,2026,99.5,40,100,97.8,100.0
+Eastchester Bay,2026,100.3,41,100,98.6,100.0
 Flushing Bay,2018,2513.7,70,100,,
 Flushing Bay,2019,882.9,55,100,1215.6,100.0
 Flushing Bay,2020,908.2,50,100,1290.3,100.0
@@ -97,7 +97,7 @@ Flushing Bay,2022,900.2,51,100,1108.9,100.0
 Flushing Bay,2023,1996.4,54,100,1837.8,100.0
 Flushing Bay,2024,1433.2,51,100,1450.6,100.0
 Flushing Bay,2025,872.2,41,100,813.1,100.0
-Flushing Bay,2026,1120.4,46,100,1206.9,100.0
+Flushing Bay,2026,1135.9,47,100,1222.4,100.0
 Flushing Creek,2018,1605.1,57,100,,
 Flushing Creek,2019,1557.0,61,100,991.3,100.0
 Flushing Creek,2020,1055.9,52,100,841.7,100.0
@@ -106,7 +106,7 @@ Flushing Creek,2022,810.6,48,100,568.9,100.0
 Flushing Creek,2023,1979.4,55,100,2019.4,100.0
 Flushing Creek,2024,1473.0,47,100,1427.2,100.0
 Flushing Creek,2025,607.6,34,100,445.4,100.0
-Flushing Creek,2026,1318.8,42,100,1266.9,100.0
+Flushing Creek,2026,1333.9,43,100,1282.0,100.0
 Fresh Creek,2018,604.1,41,100,,
 Fresh Creek,2019,306.1,28,100,260.3,100.0
 Fresh Creek,2020,266.9,18,100,276.0,100.0
@@ -124,7 +124,7 @@ Fresh Creek,2026,374.6,18,100,370.3,100.0
 "Gowanus Canal, Inner",2023,451.9,47,100,473.8,100.0
 "Gowanus Canal, Inner",2024,245.6,47,100,254.5,100.0
 "Gowanus Canal, Inner",2025,161.4,37,100,173.0,100.0
-"Gowanus Canal, Inner",2026,241.0,43,100,248.6,100.0
+"Gowanus Canal, Inner",2026,243.5,44,100,251.1,100.0
 "Gowanus Canal, Outer",2018,98.5,50,100,,
 "Gowanus Canal, Outer",2019,83.6,51,100,62.7,100.0
 "Gowanus Canal, Outer",2020,87.2,43,100,95.1,100.0
@@ -133,7 +133,7 @@ Fresh Creek,2026,374.6,18,100,370.3,100.0
 "Gowanus Canal, Outer",2023,118.3,41,100,118.3,100.0
 "Gowanus Canal, Outer",2024,72.8,36,100,70.0,100.0
 "Gowanus Canal, Outer",2025,49.3,30,100,50.5,100.0
-"Gowanus Canal, Outer",2026,71.3,33,100,72.8,100.0
+"Gowanus Canal, Outer",2026,72.0,34,100,73.5,100.0
 Gravesend Bay,2018,1529.9,71,100,,
 Gravesend Bay,2019,1129.8,68,100,825.0,100.0
 Gravesend Bay,2020,857.9,60,100,857.0,100.0
@@ -142,7 +142,7 @@ Gravesend Bay,2022,918.1,61,100,948.0,76.0
 Gravesend Bay,2023,1359.5,62,100,1444.0,100.0
 Gravesend Bay,2024,936.9,67,100,922.4,100.0
 Gravesend Bay,2025,670.3,44,100,738.3,100.0
-Gravesend Bay,2026,1055.6,54,100,1086.2,100.0
+Gravesend Bay,2026,1063.0,55,100,1093.6,100.0
 Harlem River,2018,2579.7,52,100,,
 Harlem River,2019,1971.1,50,100,2057.6,100.0
 Harlem River,2020,1740.5,44,100,2559.4,100.0
@@ -151,7 +151,7 @@ Harlem River,2022,1671.9,48,100,2468.9,100.0
 Harlem River,2023,4150.0,47,100,5758.0,100.0
 Harlem River,2024,2227.5,37,100,3155.9,100.0
 Harlem River,2025,1419.6,34,100,2034.6,100.0
-Harlem River,2026,2192.4,37,100,2494.5,100.0
+Harlem River,2026,2207.9,38,100,2510.0,100.0
 Hendrix Creek,2018,240.3,63,100,,
 Hendrix Creek,2019,158.5,61,100,82.9,100.0
 Hendrix Creek,2020,119.8,52,100,86.2,100.0
@@ -160,7 +160,7 @@ Hendrix Creek,2022,101.2,45,100,61.0,100.0
 Hendrix Creek,2023,174.3,41,100,190.6,100.0
 Hendrix Creek,2024,107.9,43,100,76.1,100.0
 Hendrix Creek,2025,71.6,35,100,47.1,100.0
-Hendrix Creek,2026,137.3,39,100,123.7,100.0
+Hendrix Creek,2026,138.1,40,100,124.5,100.0
 Hudson River (Bronx),2018,122.5,58,100,,
 Hudson River (Bronx),2019,98.0,54,100,52.5,100.0
 Hudson River (Bronx),2020,84.5,48,100,56.1,100.0
@@ -169,7 +169,7 @@ Hudson River (Bronx),2022,84.4,51,100,48.8,96.0
 Hudson River (Bronx),2023,170.3,47,100,85.4,100.0
 Hudson River (Bronx),2024,101.9,44,100,69.9,100.0
 Hudson River (Bronx),2025,69.5,36,100,39.9,100.0
-Hudson River (Bronx),2026,100.8,43,100,92.1,100.0
+Hudson River (Bronx),2026,101.7,44,100,93.0,100.0
 Hudson River (Manhattan),2018,613.7,49,85,,
 Hudson River (Manhattan),2019,654.9,78,100,363.3,100.0
 Hudson River (Manhattan),2020,449.3,68,100,366.2,100.0
@@ -178,7 +178,7 @@ Hudson River (Manhattan),2022,553.3,53,96,329.1,96.0
 Hudson River (Manhattan),2023,1109.6,64,100,560.4,100.0
 Hudson River (Manhattan),2024,1046.9,65,100,456.5,100.0
 Hudson River (Manhattan),2025,321.5,55,100,267.6,100.0
-Hudson River (Manhattan),2026,603.4,73,100,600.3,100.0
+Hudson River (Manhattan),2026,606.6,73,100,603.5,100.0
 "Hutchinson River, Lower",2018,440.3,55,100,,
 "Hutchinson River, Lower",2019,372.4,54,100,284.7,100.0
 "Hutchinson River, Lower",2020,271.7,44,100,287.7,100.0
@@ -187,7 +187,7 @@ Hudson River (Manhattan),2026,603.4,73,100,600.3,100.0
 "Hutchinson River, Lower",2023,756.0,48,100,841.8,100.0
 "Hutchinson River, Lower",2024,402.5,41,100,416.6,100.0
 "Hutchinson River, Lower",2025,249.4,32,100,254.3,100.0
-"Hutchinson River, Lower",2026,382.3,40,100,389.7,100.0
+"Hutchinson River, Lower",2026,385.9,41,100,393.3,100.0
 Kill Van Kull,2018,83.0,27,100,,
 Kill Van Kull,2019,121.9,33,100,88.4,100.0
 Kill Van Kull,2020,193.4,37,100,123.5,100.0
@@ -196,7 +196,7 @@ Kill Van Kull,2022,85.2,23,81,75.0,81.0
 Kill Van Kull,2023,242.1,38,100,146.9,100.0
 Kill Van Kull,2024,316.0,47,100,171.7,100.0
 Kill Van Kull,2025,367.3,41,100,168.4,100.0
-Kill Van Kull,2026,582.5,47,100,517.3,100.0
+Kill Van Kull,2026,584.6,48,100,519.4,100.0
 Newark Bay,2018,34.6,60,100,,
 Newark Bay,2019,39.0,65,100,6.8,100.0
 Newark Bay,2020,49.4,67,100,9.3,100.0
@@ -205,7 +205,7 @@ Newark Bay,2022,30.1,49,81,5.1,81.0
 Newark Bay,2023,54.4,71,100,10.3,100.0
 Newark Bay,2024,67.2,77,100,12.4,100.0
 Newark Bay,2025,70.2,71,100,12.4,100.0
-Newark Bay,2026,99.9,79,100,77.9,100.0
+Newark Bay,2026,100.1,79,100,78.1,100.0
 "Newtown Creek, Lower",2018,296.9,57,100,,
 "Newtown Creek, Lower",2019,272.2,66,100,188.0,100.0
 "Newtown Creek, Lower",2020,171.3,50,100,162.1,100.0
@@ -214,7 +214,7 @@ Newark Bay,2026,99.9,79,100,77.9,100.0
 "Newtown Creek, Lower",2023,348.5,52,100,290.9,100.0
 "Newtown Creek, Lower",2024,433.9,57,100,396.4,100.0
 "Newtown Creek, Lower",2025,166.3,41,100,148.7,100.0
-"Newtown Creek, Lower",2026,274.8,49,100,262.5,100.0
+"Newtown Creek, Lower",2026,277.5,50,100,265.2,100.0
 "Newtown Creek, Upper",2018,1295.9,58,100,,
 "Newtown Creek, Upper",2019,1182.5,68,100,979.2,100.0
 "Newtown Creek, Upper",2020,751.3,50,100,851.5,100.0
@@ -223,7 +223,7 @@ Newark Bay,2026,99.9,79,100,77.9,100.0
 "Newtown Creek, Upper",2023,1497.9,52,100,1611.6,100.0
 "Newtown Creek, Upper",2024,1927.5,59,100,2073.7,100.0
 "Newtown Creek, Upper",2025,729.3,42,100,790.7,100.0
-"Newtown Creek, Upper",2026,1194.1,46,100,1225.2,100.0
+"Newtown Creek, Upper",2026,1205.9,47,100,1237.0,100.0
 Paerdegat Basin,2018,506.4,7,100,,
 Paerdegat Basin,2019,202.6,8,100,198.3,100.0
 Paerdegat Basin,2020,193.0,5,100,212.2,100.0
@@ -241,7 +241,7 @@ Powell Cove,2022,88.4,63,100,85.0,100.0
 Powell Cove,2023,154.7,67,100,154.6,100.0
 Powell Cove,2024,122.3,57,100,120.3,100.0
 Powell Cove,2025,64.6,46,100,61.8,100.0
-Powell Cove,2026,108.6,55,100,107.7,100.0
+Powell Cove,2026,110.0,55,100,109.1,100.0
 Spring Creek,2018,438.1,10,100,,
 Spring Creek,2019,136.8,5,100,0.0,100.0
 Spring Creek,2020,127.0,3,100,0.0,100.0
@@ -268,7 +268,7 @@ Upper New York Bay,2022,1465.5,39,100,1390.8,100.0
 Upper New York Bay,2023,2304.2,49,100,2430.0,100.0
 Upper New York Bay,2024,1492.3,47,100,1431.9,100.0
 Upper New York Bay,2025,1064.5,31,100,1006.2,100.0
-Upper New York Bay,2026,1782.5,39,100,1799.6,100.0
+Upper New York Bay,2026,1786.3,40,100,1803.4,100.0
 Westchester Creek,2018,900.0,49,100,,
 Westchester Creek,2019,741.1,47,100,579.9,100.0
 Westchester Creek,2020,533.4,32,100,569.7,100.0
@@ -277,7 +277,7 @@ Westchester Creek,2022,700.1,42,100,731.5,100.0
 Westchester Creek,2023,1699.6,45,100,2089.7,100.0
 Westchester Creek,2024,849.4,37,100,908.4,100.0
 Westchester Creek,2025,500.1,29,100,502.1,100.0
-Westchester Creek,2026,808.9,31,100,826.6,100.0
+Westchester Creek,2026,814.6,32,100,832.3,100.0
 Western Long Island Sound,2018,53.6,58,100,,
 Western Long Island Sound,2019,47.4,59,100,28.1,100.0
 Western Long Island Sound,2020,33.4,49,100,28.8,100.0
@@ -286,4 +286,4 @@ Western Long Island Sound,2022,42.3,54,100,35.2,100.0
 Western Long Island Sound,2023,78.9,51,100,87.1,100.0
 Western Long Island Sound,2024,46.0,47,100,42.2,100.0
 Western Long Island Sound,2025,31.1,40,100,25.3,100.0
-Western Long Island Sound,2026,43.2,46,100,42.0,100.0
+Western Long Island Sound,2026,43.7,47,100,42.5,100.0
