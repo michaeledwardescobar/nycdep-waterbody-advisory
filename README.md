@@ -39,22 +39,26 @@ Everything here comes from DEP's publicly served data.
 For each waterbody, DEP's published parameters define three things:
 
 1. **What counts as a storm.** Rain readings no more than 6 hours apart belong to one storm event.
-2. **What triggers an advisory.** Each waterbody has its own rainfall threshold, ranging from a hair-trigger 0.05 inches (Coney Island Creek, Alley Creek) to a full 2 inches (Western Long Island Sound).
+2. **What triggers an advisory.** Each waterbody has its own rainfall threshold, ranging from a hair-trigger 0.05 inches (Coney Island Creek, for example) to a full 2 inches (Western Long Island Sound). The advisory starts in the hour the storm's running total reaches it.
 3. **How long it lasts.** Advisory duration follows *a × depth^b* hours after the rain stops, with coefficients specific to each waterbody. Upper Newtown Creek, for example: a 1-inch storm produces about 50 hours of advisory. Durations round up to the next whole hour.
 
-This reconstruction applies DEP's own rules to DEP's own rainfall record. In December 2026 it was replayed against every complete poll of the live system from July 7 to December 21: across all 45 waterbodies, the remaining advisory hours matched DEP's in 48,258 of 48,285 comparisons (99.9%). Every new poll adds to that record, so any drift between this model and DEP's live output can be checked.
+Three more rules aren't in the published parameters but show up in DEP's output: storm totals are rounded to a hundredth of an inch, a storm needs at least one hour with more than 0.05 inches, and DEP only looks back 7 days.
+
+This reconstruction applies DEP's own rules to DEP's own rainfall record, hour by hour. Replayed against every complete poll of the live system from July 7 to December 27, 2026, across all 45 waterbodies, the remaining advisory hours matched DEP's in all 49,410 comparisons. The check repeats with every daily refresh and raises a warning if the two ever drift apart.
+
+*Changed December 27, 2026:* earlier versions started each advisory at the storm's first raindrop. Advisories now start when the storm crosses the threshold, as they do on DEP's dashboard. This lowered each waterbody's share of time under advisory by 0.6 to 2.8 percentage points.
 
 ### Sewer overflow (CSO) volumes
 
-DEP's feed also estimates a combined sewer overflow volume for 32 of the waterbodies. That formula isn't documented publicly as far as we've found, but it can be recovered from the data:
+DEP's feed also estimates a combined sewer overflow volume, in million gallons, for 32 of the waterbodies. That formula isn't documented publicly as far as we've found, but it can be recovered from the data:
 
 *volume = a + b·D + c·T + d·D² + e·T² + f·D·T*
 
-*D* is the storm's rainfall so far in inches (rounded to a hundredth), *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces all 2,240 volumes logged from July to December 2026. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses. The feed doesn't state the volume's unit; the yearly totals it implies are in line with the millions of gallons in DEP's published overflow plans.
+*D* is the storm's rainfall so far in inches (rounded to a hundredth), *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces all 2,240 volumes logged from July to December 2026. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses.
 
 ## Headline findings (2018–present)
 
-As of December 2026, Upper Newtown Creek is under a water quality advisory about 31% of the time, with roughly 41 episodes a year and a median length of 55 hours. Citywide, the most burdened waterbody is Coney Island Creek (~40% of the time under advisory); the least is Western Long Island Sound (~0.8%). The full, current ranking is on the [advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/) and in `analysis/waterbody_summary.csv`.
+As of December 2026, Upper Newtown Creek is under a water quality advisory about 29% of the time, with roughly 42 episodes a year and a median length of 51 hours. Citywide, the most burdened waterbody is Coney Island Creek (~38% of the time under advisory); the least is Western Long Island Sound (~0.2%). The full, current ranking is on the [advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/) and in `analysis/waterbody_summary.csv`.
 
 ## Data quality
 
@@ -69,6 +73,8 @@ This reconstructs what DEP's model *would have declared* and is not an independe
 NYSDEC SPRTK sewage discharge reports (`SPRTK_Data.xlsx`), cleaned via `sprtk/clean_sprtk.py`. Coverage: Jan 2021 – Nov 2025. Despite DEC's "through current" labeling there are no 2026 records as of the July 2026 download and the "December 2025" tab contains November data. 
 
 ### Cross-validation vs. reconstructed advisory model (2021–2025) 
+*These figures were computed in July 2026, before advisory start times moved from the first raindrop to the threshold crossing. They have not been recomputed.*
+
 - 98% of DEP's 523 citywide wet-weather CSO filings coincide with modeled advisory activity, 80% match a new advisory onset within ±24h, and most of the rest were filed while advisories were already ongoing (multi-day storms generate daily update filings).
 - Citywide advisories do not seem to be triggered by localized rainfall. Modeled advisories touching 10+ waterbodies have a matching CSO filing 90% of the time; 1–2  waterbody clusters only 61%.
 - Only 12 filings in five years had zero modeled advisories active. One is a Nov 2023 force-main break during dry-weathe, and the remaining 11 "rain condition" filings (2023–2025) may be due to rain gauge failures or changes to rainfall thresholds. These are not yet reconciled against gauge QC flags.

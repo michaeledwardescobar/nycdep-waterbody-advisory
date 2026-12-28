@@ -199,7 +199,7 @@ function drawStatus() {
 /* ---- facts ---- */
 function drawFacts() {
   $("factsh").textContent = cur.n + " since 2018";
-  $("factshint").textContent = "An advisory starts when a storm drops at least " + cur.thr + " inches of rain on DEP's " + DATA.gauges[cur.g] + " gauge.";
+  $("factshint").textContent = "An advisory starts once a storm reaches " + cur.thr + " inches of rain at DEP's " + DATA.gauges[cur.g] + " gauge, with more than 0.05 inches in its wettest hour.";
   const f = $("facts"); f.textContent = "";
   for (const [k, v, s] of [["Time under advisory", cur.pct + "%"], ["Citywide rank", "#" + cur.rank, " of 45"],
                            ["Advisories a year", String(cur.per)], ["Typical length", span(cur.med)]]) {

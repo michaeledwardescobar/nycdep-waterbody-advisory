@@ -6,21 +6,28 @@ Creek method:
   QC (automatic, per gauge, cross-validated against the other 13):
     - spike glitches: hours > 3.2 in while other gauges are dry -> zeroed
     - dead windows: 30-day sum ~0 while others catch > 2 in -> masked
-  Events: rainy hours separated by <= 6 dry hours (a gap must be MORE
-    than 6h to split events; validated against live DEP polls 2026-07);
-    events adjacent to masked periods are excluded. 
-  Advisory: event depth >= waterbody threshold (and peak >= 0.05 in/hr)
-    -> advisory until [last rainy hour] + ceil(a * depth^b) hours
-    (ceiling, not rounding — validated exact vs. live DEP durations);
-    overlaps merged.
-    -> tolerance absorbs float32 serialization noise in DEP's rainfall API 
-    (readings arrive as e.g. 0.0400000028 for 0.04); measured worst-case 
-    drift 9.2e-07 over 2018–2026.
-  Stats are normalized by each gauge's reliable hours.
+    - storms touching a masked period are left out
 
-  Sept 5, 2026: Modified occurred_on. It labels the start of each 
-  accumulation hour, but DEP starts the advisory countdown when the hour 
-  closes.
+  DEP's rules, replayed hour by hour with only the rain known at that hour:
+    - Rain: DEP looks back 7 days (168 hours) and no further.
+    - Storm: rainy hours no more than 6 hours apart.
+    - Trigger: the storm's total, rounded to 0.01 in, has reached the
+      waterbody's threshold AND its wettest hour is above 0.05 in.
+    - End: last rainy hour + ceil(a * depth^b) hours. More rain moves it.
+  So an advisory starts when the storm crosses the threshold, as on DEP's
+  dashboard, not at the storm's first raindrop.
+
+  These rules match every remaining-hours value DEP has served since July
+  2026. Each run repeats that check and prints the result (see check_live).
+
+  Times: DEP labels an hour by its start, but knows its rain only when the
+  hour ends, so starts and ends here are one hour after DEP's labels.
+  TOL absorbs 32-bit float noise (0.04 can arrive as 0.0400000028).
+  Percentages use each gauge's reliable hours only.
+
+  Changed Dec 27, 2026: history used to start each advisory at the first
+  raindrop and look back without limit, which overstated time under advisory
+  by up to about 3 percentage points.
 
 Usage:  python analysis/reconstruct_all.py
 Writes: analysis/waterbody_summary.csv, analysis/all_waterbody_episodes.csv
@@ -33,7 +40,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAIN_DIR = ROOT / "data" / "rain_history"
-GAP = 6
+GAP = 6               # hours
+LOOKBACK = 168        # hours
+MIN_PEAK = 0.05       # inches; the wettest hour must be above this
+TOL = 1e-4
+EPOCH = pd.Timestamp("2018-01-01")
+HOUR = pd.Timedelta(hours=1)
 
 
 def load_params():
@@ -73,62 +85,133 @@ def qc(panel):
     return panel
 
 
-def events_for(s):
-    nan_times = s.index[s.isna()]
-    r = s[s > 0]
-    eid = (r.index.to_series().diff() > pd.Timedelta(hours=GAP)).cumsum()
-    ev = r.groupby(eid).agg(start=lambda x: x.index.min(),
-                            end=lambda x: x.index.max(),
-                            depth="sum", peak="max").reset_index(drop=True)
-    ev["start"] += pd.Timedelta(hours=1)
-    ev["end"] += pd.Timedelta(hours=1)
-    if len(nan_times):
-        bad = ev.apply(lambda e: (
-            (nan_times >= e.start - pd.Timedelta(hours=GAP)) &
-            (nan_times <= e.end + pd.Timedelta(hours=GAP))).any(), axis=1)
-        ev = ev[~bad]
-    return ev
+def to_hours(times):
+    return ((times - EPOCH) / HOUR).astype(int)
+
+
+def usable_rain(s):
+    """Rainy hours of one gauge as (hour numbers, inches), leaving out storms
+    within GAP hours of a masked period, whose totals can't be trusted."""
+    rain = s[s > 0]
+    t, inches = np.asarray(to_hours(rain.index)), rain.to_numpy()
+    masked = np.asarray(to_hours(s.index[s.isna()]))
+    if len(masked) and len(t):
+        storm = np.r_[0, np.cumsum(np.diff(t) > GAP)]
+        keep = np.ones(len(t), bool)
+        for k in range(storm[-1] + 1):
+            hours = t[storm == k]
+            lo = np.searchsorted(masked, hours[0] - GAP)
+            hi = np.searchsorted(masked, hours[-1] + GAP, "right")
+            if hi > lo:
+                keep[storm == k] = False
+        t, inches = t[keep], inches[keep]
+    return t, inches
+
+
+def replay(t, inches, rules):
+    """DEP's answer at every hour its 7-day window changes.
+
+    Returns (points, until): from hour points[i] up to points[i + 1], DEP shows
+    waterbody w under advisory until hour until[i, w] (-1 for no advisory).
+    """
+    a, b = rules.wq_coeff_a.to_numpy(), rules.wq_coeff_b.to_numpy()
+    threshold = rules.wq_threshold_in.to_numpy()
+    points = np.unique(np.r_[t, t + LOOKBACK])
+    until = np.full((len(points), len(rules)), -1)
+    first = np.searchsorted(t, points - LOOKBACK, "right")
+    last = np.searchsorted(t, points, "right")
+    for i, (lo, hi) in enumerate(zip(first, last)):
+        if lo == hi:
+            continue
+        hours, rain = t[lo:hi], inches[lo:hi]
+        begins = np.r_[0, np.flatnonzero(np.diff(hours) > GAP) + 1]
+        ends = hours[np.r_[begins[1:] - 1, len(hours) - 1]]
+        depth = np.round(np.add.reduceat(rain, begins), 2)
+        wet_enough = np.maximum.reduceat(rain, begins) > MIN_PEAK + TOL
+        for depth_k, end_k, ok in zip(depth, ends, wet_enough):
+            if ok:
+                on = depth_k >= threshold - TOL
+                expires = end_k + np.ceil(a * depth_k ** b).astype(int)
+                until[i] = np.where(on, np.maximum(until[i], expires), until[i])
+    return points, until
+
+
+def episodes_from(points, until_w):
+    """Unbroken stretches under advisory, as [start, end) in hour numbers."""
+    runs = []
+    nexts = np.r_[points[1:], np.iinfo(np.int64).max]
+    for start, nxt, end in zip(points, nexts, until_w):
+        if end <= start:
+            continue
+        stop = min(end, nxt)
+        if runs and runs[-1][1] == start:
+            runs[-1][1] = stop
+        else:
+            runs.append([start, stop])
+    return np.array(runs, dtype=np.int64).reshape(-1, 2)
+
+
+def check_live(replays, panel):
+    """Compare the replay with every complete list DEP has served."""
+    logs = sorted((ROOT / "data").glob("advisory_log_*.csv"))
+    adv = pd.concat(pd.read_csv(f) for f in logs)
+    adv = adv[adv.advisory_type == "WQ"]
+    rows = adv.groupby("poll_time_utc").waterbody.transform("size")
+    adv = adv[rows == len(replays)].copy()
+    adv["at"] = pd.to_datetime(adv.occurred_on)
+    adv = adv[adv["at"] <= panel.index.max()]       # polls can outrun the rain record
+    match = total = 0
+    for name, dep in adv.groupby("waterbody"):
+        gauge, points, until_w = replays[name]
+        dep = dep[panel[gauge].reindex(dep["at"]).notna().to_numpy()]
+        at = np.asarray(to_hours(pd.DatetimeIndex(dep["at"])))
+        i = np.searchsorted(points, at, "right") - 1
+        ours = np.maximum(0, until_w[i] - at)
+        match += (ours == dep.duration_hr.to_numpy()).sum()
+        total += len(dep)
+    print(f"Check against DEP's live advisories: {match} of {total} match "
+          f"({100 * match / max(total, 1):.2f}%)")
+    if match < 0.99 * total:
+        print("::warning::The reconstruction no longer matches DEP's live "
+              "advisories; DEP may have changed its rules.")
 
 
 def main():
     wb = load_params()
     panel = qc(load_panel())
-    gauge_events = {g: events_for(panel[g]) for g in panel.columns}
-    reliable = {g: panel[g].notna().sum() for g in panel.columns}
+    data_end = to_hours(panel.index[-1:])[0] + 1
 
-    rows, episodes = [], []
-    for _, w in wb.iterrows():
-        ev = gauge_events[w.sensor_id]
-        trig = ev[(ev.depth >= w.wq_threshold_in - 1e-4) & (ev.peak >= 0.05)].copy()
-        trig["until"] = trig.end + pd.to_timedelta(
-            np.ceil(w.wq_coeff_a * trig.depth ** w.wq_coeff_b), unit="h")
-        merged = []
-        for s, e in sorted(zip(trig.start, trig.until)):
-            if merged and s <= merged[-1][1]:
-                merged[-1][1] = max(merged[-1][1], e)
-            else:
-                merged.append([s, e])
-        ep = pd.DataFrame(merged, columns=["start", "until"])
-        if len(ep):
-            ep["dur_hr"] = (ep.until - ep.start).dt.total_seconds() / 3600
-            ep.insert(0, "waterbody", w.waterbody)
-            episodes.append(ep)
-        yrs = reliable[w.sensor_id] / 8766
-        rows.append(dict(
-            waterbody=w.waterbody, gauge=w.sensor_id,
-            threshold_in=w.wq_threshold_in,
-            episodes_per_yr=round(len(ep) / yrs, 1),
-            adv_hours_per_yr=round(ep.dur_hr.sum() / yrs) if len(ep) else 0,
-            pct_time=round(100 * ep.dur_hr.sum() / reliable[w.sensor_id], 1)
-                     if len(ep) else 0,
-            median_dur_hr=round(ep.dur_hr.median()) if len(ep) else 0))
+    rows, episodes, replays = [], [], {}
+    for gauge, rules in wb.groupby("sensor_id"):
+        points, until = replay(*usable_rain(panel[gauge]), rules)
+        reliable = panel[gauge].notna().sum()
+        yrs = reliable / 8766
+        for k, w in enumerate(rules.itertuples()):
+            replays[w.waterbody] = (gauge, points, until[:, k])
+            # +1: from DEP's hour labels to clock time.
+            ep = episodes_from(points, until[:, k]) + 1
+            ep = ep[ep[:, 0] <= data_end]
+            dur = ep[:, 1] - ep[:, 0]
+            # The latest advisory may run past the data; count only what has passed.
+            passed = (np.minimum(ep[:, 1], data_end) - ep[:, 0]).clip(0).sum()
+            episodes.append(pd.DataFrame(dict(
+                waterbody=w.waterbody, start=EPOCH + ep[:, 0] * HOUR,
+                until=EPOCH + ep[:, 1] * HOUR, dur_hr=dur.astype(float))))
+            rows.append(dict(
+                waterbody=w.waterbody, gauge=gauge, threshold_in=w.wq_threshold_in,
+                episodes_per_yr=round(len(ep) / yrs, 1),
+                adv_hours_per_yr=round(passed / yrs),
+                pct_time=round(100 * passed / reliable, 1),
+                median_dur_hr=round(np.median(dur)) if len(ep) else 0))
 
     out = ROOT / "analysis"
-    out.mkdir(exist_ok=True)
-    pd.DataFrame(rows).sort_values("pct_time", ascending=False).to_csv(
+    pd.DataFrame(rows).sort_values(
+        ["pct_time", "waterbody"], ascending=[False, True]).to_csv(
         out / "waterbody_summary.csv", index=False)
-    pd.concat(episodes).to_csv(out / "all_waterbody_episodes.csv", index=False)
+    pd.concat(episodes).sort_values(["waterbody", "start"]).to_csv(
+        out / "all_waterbody_episodes.csv", index=False)
     print("Wrote waterbody_summary.csv and all_waterbody_episodes.csv")
+    check_live(replays, panel)
 
 
 if __name__ == "__main__":
