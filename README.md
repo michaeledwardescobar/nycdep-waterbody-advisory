@@ -12,10 +12,10 @@ As of December 2026:
 | | Time under advisory since 2018 |
 |---|---|
 | Coney Island Creek (highest) | 38% |
-| Upper Newtown Creek | 29% |
+| Upper Newtown Creek | 28% |
 | Western Long Island Sound (lowest) | 0.2% |
 
-Upper Newtown Creek has about 42 advisories a year, typically lasting about two days. All 45 are ranked on the advisory page and in `analysis/waterbody_summary.csv`.
+Upper Newtown Creek has about 41 advisories a year, typically lasting about two days. All 45 are ranked on the advisory page and in `analysis/waterbody_summary.csv`.
 
 ## Why it exists
 
@@ -37,17 +37,18 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 
 *volume = a + b·D + c·T + d·D² + e·T² + f·D·T*
 
-*D* is the storm's rainfall in inches, *T* is its duration in hours, and *a* to *f* are DEP's coefficients for each waterbody. Here, rain no more than 4 hours apart is one storm.
+*D* is the storm's rainfall in inches, *T* is its duration in hours, and *a* to *f* are DEP's coefficients for each waterbody. Here, rain no more than 4 hours apart is one storm. The advisory page shows the estimated volume for each year.
 
 ## How we know it's right
 
-- **Against DEP's live system:** the reconstruction matches every advisory value logged since July 2026, more than 49,000 comparisons. The formula above matches all 2,240 overflow volumes. The advisory check repeats daily.
-- **Against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2025, 486 of 500 reporting days (97%) had a modeled advisory. Of the other 14, two were pipe breaks and 12 had only light rain.
+- **Against DEP's live system:** both formulas have been checked against everything DEP has served since July 7, 2026. All advisory values (more than 49,000) and all 2,240 overflow volumes match. The advisory check repeats daily.
+- **Against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2025, 486 of 500 reporting days (97%) had a modeled advisory. Of the other 14, two were pipe breaks and 12 had only light rain, partly because DEP's older rules were triggered by less rain at some waterbodies.
 
 ## Limits
 
-- This is what DEP's current rules *would have declared*, not a record of what was posted at the time and not a measure of water quality.
-- Rain gauges fail, and a dead gauge looks like dry weather. Each gauge is checked against the other 13, and outages are left blank. The longest were at North River, Newtown Creek and Coney Island, mostly in 2020 to 2023.
+- **Current rules throughout.** DEP changed its thresholds and formulas on June 26, 2026. This history applies today's rules to every year, so it differs from what DEP posted before then. Nothing before July 2026 has been checked against DEP's live output.
+- **Predictions, not measurements.** Neither the advisories nor the overflow volumes are measured.
+- **Broken gauges.** A dead gauge looks like dry weather, so each is checked against the other 13. When Newtown Creek's and Tallman Island's gauges failed, DEP used Bowery Bay's, and so does this project. Other outages are left blank. The longest were at North River (2020 to 2021) and Coney Island (April 2021 to March 2022), so overflow totals for those years are undercounts.
 - Advisories only cover rain. Pipe breaks and other dry-weather spills don't appear.
 
 ## What's here
@@ -56,12 +57,14 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 |---|---|
 | `analysis/all_waterbody_episodes.csv` | Every advisory since 2018: start, end, hours |
 | `analysis/waterbody_summary.csv` | One line per waterbody |
+| `analysis/cso_storms.csv` | Estimated overflow for every storm since 2018, in million gallons |
+| `analysis/cso_volume_by_year.csv` | Yearly overflow, with the share of the year that has rain data |
 | `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
 | `data/advisory_log_*.csv` | DEP's live advisories, logged since July 2026 |
 | `data/model_config/` | DEP's thresholds, coefficients and gauge for each waterbody |
 | `sprtk/` | State sewage discharge reports, cleaned |
 
-GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top.
+GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/cso_volume_history.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top.
 
 ## References
 

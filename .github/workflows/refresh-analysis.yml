@@ -41,7 +41,9 @@ jobs:
         run: python scraper/harvest.py
 
       - name: Rebuild analysis outputs
-        run: python analysis/reconstruct_all.py
+        run: |
+          python analysis/reconstruct_all.py
+          python analysis/cso_volume_history.py
 
       - name: Commit
         run: |

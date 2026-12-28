@@ -53,6 +53,12 @@
   .bars button[aria-pressed=true] .b{background:var(--h3)}
   .bars button[aria-pressed=true] .y{color:var(--ink);font-weight:700}
 
+  .cso{display:grid;grid-template-columns:42px 1fr auto;gap:6px 10px;align-items:center;font-size:15px}
+  .cso .t{height:14px}
+  .cso .t i{display:block;height:100%;background:#4f8a96;border-radius:0 4px 4px 0;min-width:1px}
+  .cso .t.part i{background:repeating-linear-gradient(45deg,#4f8a96 0 3px,#b9d3d8 3px 6px)}
+  .cso .n{text-align:right}
+
   .calhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:20px}
   .calhead h3{margin:0;font-size:16px}
   .plain{border:0;background:none;padding:6px 0;color:var(--link);text-decoration:underline;font:14px var(--sans);cursor:pointer}
@@ -119,6 +125,14 @@
       <span id="keyout"><i class="nodata"></i>Rain gauge out</span>
     </div>
     <p id="readout" aria-live="polite"></p>
+    <p class="hint" id="standin" style="margin:4px 0 0"></p>
+  </section>
+
+  <section>
+    <h2>Estimated sewer overflow by year</h2>
+    <p class="hint" id="csohint"></p>
+    <div class="cso" id="cso"></div>
+    <p class="hint" id="csonote" style="margin:10px 0 0"></p>
   </section>
 
   <section>
@@ -142,11 +156,13 @@
         apart, so look at <a href="https://nycwaterbodyadvisory.azurewebsites.net/">DEP's dashboard</a>
         before you go in the water.</li>
       <li><strong>The history is a reconstruction.</strong> DEP's dashboard doesn't show past advisories. This
-        applies DEP's current rules to its own rain gauge records since 2018, so it may differ from what DEP
-        posted at the time. It covers water quality advisories only.</li>
+        applies DEP's current rules to its own rain gauge records since 2018. DEP changed its rules on
+        June 26, 2026, so what it posted before then often differs.</li>
+      <li><strong>Overflow volumes are estimates.</strong> They come from a formula, not from measurements.</li>
       <li><strong>Times in the history can run an hour later than DEP's.</strong> DEP labels each hour by its
         start; the history counts from when the hour finishes.</li>
-      <li>Periods when a rain gauge was out are left out, not counted as dry.</li>
+      <li>When a rain gauge was out, Bowery Bay's gauge stands in for Newtown Creek's and Tallman Island's, as DEP did.
+        Other outages are left out, not counted as dry.</li>
     </ul>
   </section>
 
@@ -223,6 +239,20 @@ function drawBars() {
   });
 }
 
+/* ---- overflow volume ---- */
+function drawCso() {
+  const box = $("cso"); box.textContent = "";
+  if (!cur.cso.length) { $("csohint").textContent = "DEP doesn't publish an overflow formula for this waterbody."; $("csonote").textContent = ""; return; }
+  $("csohint").textContent = "Million gallons, from DEP's current formula and each storm's rain and length.";
+  const max = Math.max(...cur.cso.map(r => r[1]), 1), end = wall(DATA.endHour); let part = false;
+  for (const [y, v, pct] of cur.cso) {
+    const p = pct < 95; part = part || p;
+    const t = el("span", "t" + (p ? " part" : "")), i = el("i"); i.style.width = v / max * 100 + "%"; t.append(i);
+    box.append(el("span", "", y), t, el("span", "n", v.toLocaleString("en-US") + (p ? " *" : "")));
+  }
+  $("csonote").textContent = (part ? "* Undercount: the rain gauge was out for part of the year. " : "") + end.getUTCFullYear() + " runs through " + fmtW(end, { month: "long", day: "numeric" }) + ".";
+}
+
 /* ---- calendar: one row per month, one column per day ---- */
 function hoursByDay() {
   const m = new Map();
@@ -259,6 +289,9 @@ function drawCal() {
     }
   });
   $("keyout").hidden = !any;
+  const si = DATA.standIn[cur.g], first = Math.round((months[0] - EPOCH) / D), end = first + 366;
+  $("standin").textContent = si && si.days.some(([a, b]) => b >= first && a < end)
+    ? "For part of this period DEP's " + DATA.gauges[cur.g] + " gauge was out. " + DATA.gauges[si.by] + "'s gauge stands in, as it did in DEP's own notices." : "";
   svg.setAttribute("aria-label", cur.n + ": " + days + " days with an advisory, " + (calYear || "last 12 months"));
   $("readout").textContent = days + " days had an advisory. Tap a day for details.";
 }
@@ -296,7 +329,7 @@ function choose(id, keepUrl) {
   cur = BY[id]; $("pick").value = id;
   if (!keepUrl) history.replaceState(null, "", "#" + id);
   try { localStorage.setItem("waterbody", id); } catch (e) {}
-  drawStatus(); drawFacts(); drawBars(); drawCal(); drawRecent(); drawRank();
+  drawStatus(); drawFacts(); drawBars(); drawCal(); drawCso(); drawRecent(); drawRank();
 }
 for (const b of [...DATA.bodies].sort((a, b) => a.n.localeCompare(b.n))) { const o = el("option", "", b.n); o.value = slug(b.n); $("pick").append(o); }
 $("pick").onchange = e => choose(e.target.value);

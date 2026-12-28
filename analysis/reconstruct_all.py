@@ -6,7 +6,9 @@ Creek method:
   QC (automatic, per gauge, cross-validated against the other 13):
     - spike glitches: hours > 3.2 in while other gauges are dry -> zeroed
     - dead windows: 30-day sum ~0 while others catch > 2 in -> masked
-    - storms touching a masked period are left out
+    - at Newtown Creek and Tallman Island, Bowery Bay's gauge fills those masked
+      periods, as DEP's own notices from 2020 to 2023 show it did
+    - elsewhere they stay blank, and storms touching them are left out
 
   DEP's rules, replayed hour by hour with only the rain known at that hour:
     - Rain: DEP looks back 7 days (168 hours) and no further.
@@ -38,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAIN_DIR = ROOT / "data" / "rain_history"
 GAP = 6               # hours
 LOOKBACK = 168        # hours
+STAND_IN = {"NC": "BB", "TI": "BB"}     # gauge: the one DEP used when it failed
 MIN_PEAK = 0.05       # inches; the wettest hour must be above this
 TOL = 1e-4
 EPOCH = pd.Timestamp("2018-01-01")
@@ -79,6 +82,23 @@ def qc(panel):
         dead = dead[::-1].rolling("30D", min_periods=1).max()[::-1].astype(bool)
         panel.loc[dead, g] = np.nan
     return panel
+
+
+def substitute(panel):
+    """Fill dead periods the way DEP's notices show it did (see STAND_IN).
+    Returns the filled readings and a table marking which hours were filled."""
+    filled = pd.DataFrame(False, index=panel.index, columns=panel.columns)
+    out = panel.copy()
+    for gauge, other in STAND_IN.items():
+        filled[gauge] = panel[gauge].isna() & panel[other].notna()
+        out[gauge] = panel[gauge].fillna(panel[other])
+    return out, filled
+
+
+def load_clean():
+    """Quality-checked readings with DEP's stand-in gauges, plus which hours
+    were filled. Everything that reports history should start from this."""
+    return substitute(qc(load_panel()))
 
 
 def to_hours(times):
@@ -174,7 +194,7 @@ def check_live(replays, panel):
 
 def main():
     wb = load_params()
-    panel = qc(load_panel())
+    panel, _ = load_clean()
     data_end = to_hours(panel.index[-1:])[0] + 1
 
     rows, episodes, replays = [], [], {}
