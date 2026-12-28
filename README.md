@@ -50,7 +50,7 @@ DEP's feed also estimates a combined sewer overflow volume for 32 of the waterbo
 
 *volume = a + b·D + c·T + d·D² + e·T² + f·D·T*
 
-*D* is the storm's rainfall so far in inches, *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces about 98% of the 2,240 volumes logged from July to December 2026 to within 0.01. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses. The feed doesn't state the volume's unit.
+*D* is the storm's rainfall so far in inches (rounded to a hundredth), *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces all 2,240 volumes logged from July to December 2026. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses. The feed doesn't state the volume's unit; the yearly totals it implies are in line with the millions of gallons in DEP's published overflow plans.
 
 ## Headline findings (2018–present)
 
