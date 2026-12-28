@@ -11,10 +11,10 @@ Share of time under advisory, as of December 2026:
 
 | | DEP's rules at the time, since May 2019 | Today's rules, since 2018 |
 |---|---|---|
-| Upper Newtown Creek | 33% | 28% |
-| Lower Bronx River | 32% | 33% |
-| Lower Newtown Creek | 32% | 18% |
-| Coney Island Creek | 30% | 38% |
+| Upper Newtown Creek | 34% | 27% |
+| Lower Bronx River | 33% | 33% |
+| Lower Newtown Creek | 34% | 18% |
+| Coney Island Creek | 30% | 39% |
 
 DEP has changed its rules, so there are two histories. **Rules at the time** is closest to what DEP posted. **Today's rules** applies one yardstick to every year, so years can be compared. The advisory page switches between them and ranks every waterbody.
 
@@ -34,14 +34,18 @@ DEP rounds storm totals to a hundredth of an inch and looks back 7 days.
 
 ### DEP's rules over time
 
-| Period | Rules | Source |
+| | May 2019 to June 25, 2026 | Since June 26, 2026 |
 |---|---|---|
-| Before May 2019 | 12-hour blocks for about 16 waterbodies | Seen in old notices, not rebuilt here |
-| May 2019 to September 2025 | Same formula, different numbers. Many waterbodies needed less rain | Worked out from 446 public notices, for 36 waterbodies |
-| By June 26, 2026 | Today's *a* and *b*, in DEP's old system | DEP's old system on its last day |
-| Since June 26, 2026 | Today's rules | DEP's live system |
+| Trigger | 0.05 inches everywhere, if the formula gives at least half an hour | 0.05 to 2 inches, set for each waterbody |
+| Wettest hour | Above 0.05 inches, from September 2020 on | Above 0.05 inches |
+| Length | *a × depth^b*, fraction dropped | *a × depth^b*, rounded up |
+| *a*, *b* and gauges | `data/model_config/rules_2019_2025.csv` | `data/model_config/latest.json` |
 
-The exact date of the change isn't known, because the public notices end on September 10, 2025. This project switches rules the next day. The older rules are in `data/model_config/rules_2019_2025.csv`. The other 9 waterbodies appear in too few notices to work out their older rules.
+DEP never published the older rules. `analysis/recover_2019_rules.py` works them out from 448 public notices, and gives the same answer every time it runs.
+
+- **Five waterbodies** never appear in those notices: Lower Arthur Kill, Gerritsen Creek, Hudson River (Bronx), Lower New York Bay and Western Long Island Sound. For these, only a minimum trigger is known (1.3 to 2.8 inches). Four more appear five times or fewer, so their rules are approximate: Hudson River (Manhattan), Little Neck Bay, Sheepshead Bay and Upper New York Bay.
+- **One date is unknown.** The notices end on September 10, 2025. By June 26, 2026 DEP was already using today's *a* and *b*. This project keeps the older ones until then, which moves any waterbody's overall share by less than 2 points.
+- **Before May 2019**, DEP used 12-hour blocks for about 16 waterbodies. Those aren't rebuilt here.
 
 ### Sewer overflow volumes
 
@@ -54,14 +58,19 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 ## How we know it's right
 
 - **Today's rules, against DEP's live system:** both formulas have been checked against everything DEP has served since July 7, 2026. All advisory values (more than 49,000) and all 2,240 overflow volumes match. The advisory check repeats daily.
-- **Older rules, against DEP's notices (May 2019 to September 2025):** they agree on whether a waterbody was listed 95% of the time. End times match exactly 71% of the time, and within an hour 86%.
-- **Rules at the time, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 581 of 590 reporting days (98%) had a modeled advisory. Today's rules give 576. Of the other 9, two were pipe breaks and seven had 0.2 inches of rain or less.
+- **Older rules, against DEP's notices:** since September 2020, the end time matches to the hour for 97.8% of 2,761 listings. Where DEP stated its own rain total, 736 of 737 match. Before September 2020 it is 81%, because DEP's clock and gauge readings that day often differed from its archive. Fitted only to notices through 2022, the rules still predict 94% of 2023 to 2025 exactly. `analysis/rules_2019_2025_check.csv` shows every listing next to the formula.
+- **Rules at the time, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 580 of 590 reporting days (98%) had a modeled advisory. The other 10:
+  - Two were pipe breaks.
+  - Two, on September 21 and 23, 2025, came while the Rockaway gauge was reporting impossible rain and the other 13 were almost dry.
+  - One was rain that began at 10 PM and triggered advisories the next day.
+  - Five had only gentle rain, 0.05 to 0.2 inches, and DEP's notices show no advisory either.
 
 ## Limits
 
 - **Older overflow volumes are unchecked.** They use the coefficients in DEP's old settings table, but DEP never published volumes to compare them with.
 - **Predictions, not measurements.** Neither the advisories nor the overflow volumes are measured.
-- **Broken gauges.** A dead gauge looks like dry weather, so each is checked against the other 13. When Newtown Creek's and Tallman Island's gauges failed, DEP used Bowery Bay's, and so does this project. For North River in 2020, DEP said it used the next closest gauge without naming it; this project assumes Wards Island. Other long outages are left blank, because DEP's notices showed those gauges reading zero. The longest were at North River (2021) and Coney Island (April 2021 to March 2022), so overflow totals for those years are undercounts. Outages of a few days aren't corrected.
+- **Broken gauges.** When DEP judged a gauge faulty it used another one, and so does this project. The dates are in `STAND_IN` in `analysis/reconstruct_all.py`. The longest is September 2020 to May 2022, when Bowery Bay stood in for both Newtown Creek and Tallman Island. For North River in 2020 DEP didn't name the replacement; this project assumes Wards Island.
+- **Outages DEP didn't flag** are left blank, because its notices showed those gauges reading zero. The longest were at North River (2021) and Coney Island (April 2021 to March 2022), so overflow totals for those years are undercounts.
 - Advisories only cover rain. Pipe breaks and other dry-weather spills don't appear.
 
 ## What's here
@@ -73,6 +82,7 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 | `analysis/waterbody_summary_at_the_time.csv`, `waterbody_summary.csv` | One line per waterbody, for each history |
 | `analysis/cso_storms.csv` | Estimated overflow for every storm since 2018, in million gallons |
 | `analysis/cso_volume_by_year.csv` | Yearly overflow, with the share of the year that has rain data |
+| `analysis/rules_2019_2025_check.csv` | Every notice listing next to what the older rules give |
 | `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
 | `data/advisory_log_*.csv` | DEP's live advisories, logged since July 2026 |
 | `data/model_config/` | DEP's thresholds, coefficients and gauge for each waterbody, today and for 2019 to 2025 |

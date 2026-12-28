@@ -172,13 +172,13 @@
         before you go in the water.</li>
       <li><strong>The history is a reconstruction.</strong> DEP's dashboard doesn't show past advisories. This
         applies DEP's rules to its own rain gauge records. Today's rules match everything DEP has posted since
-        July 2026. The older ones were worked out from public notices sent from May 2019 to September 2025. They
-        agree on whether a waterbody was listed 95% of the time, and on the end time within an hour 86% of the time.</li>
+        July 2026. The older ones were worked out from public notices sent from May 2019 to September 2025. Since
+        September 2020 they match 98% of posted end times to the hour.</li>
       <li><strong>Overflow volumes are estimates.</strong> They come from a formula, not from measurements.</li>
       <li><strong>Times in the history can run an hour later than DEP's.</strong> DEP labels each hour by its
         start; the history counts from when the hour finishes.</li>
-      <li>When a rain gauge was out, Bowery Bay's gauge stands in for Newtown Creek's and Tallman Island's, as DEP did,
-        and Wards Island's for North River's in 2020, which is a guess. Other outages are left out, not counted as dry.</li>
+      <li>When DEP judged a rain gauge faulty, it used another one, and so does this page. Its notices show which, except
+        for North River in 2020, where Wards Island is our guess. Other outages are left out, not counted as dry.</li>
     </ul>
   </section>
 
@@ -234,10 +234,10 @@ function drawStatus() {
 /* ---- which rules ---- */
 function drawRules() {
   $("mthen").setAttribute("aria-pressed", mode === "then"); $("mnow").setAttribute("aria-pressed", mode === "now");
-  const [n, of] = base.then.seen;
+  const [n, of] = base.then.seen, times = n === 1 ? "once" : n + " times";
   $("rulehint").textContent = mode === "now" ? "Today's rules applied to every year since 2018, so years can be compared fairly."
-    : old ? "Closest to what DEP posted. Older rules through September 10, 2025, then today's. DEP switched between that date and June 26, 2026."
-    : "DEP's older notices list " + base.n + " in " + n + " of the " + of + " we could check, too few to work out its older rule. Showing today's rules instead.";
+    : old ? "Closest to what DEP posted: its older rules through June 25, 2026, then today's." + (base.then.rough ? " The older rule for " + base.n + " is approximate, because DEP's notices list it only " + times + "." : "")
+    : "Under its older rules, DEP never listed " + base.n + " in the " + of + " notices we could check, even after " + base.then.over + " inches of rain. Showing today's rules instead.";
 }
 function setMode(m) { mode = m; if (m === "then" && calYear === 2018) calYear = null; choose(slug(base.n), true); }
 $("mthen").onclick = () => setMode("then"); $("mnow").onclick = () => setMode("now");
@@ -351,14 +351,14 @@ function drawRecent() {
 function drawRank() {
   const on = DATA.bodies.filter(b => state(b).k === "on").length, known = !["none", "stale"].includes(state(cur).k);
   const list = mode === "now" ? DATA.bodies : [...DATA.bodies].map(b => view(b)).sort((a, b) => (a.old ? a.rank : 99) - (b.old ? b.rank : 99) || a.n.localeCompare(b.n));
-  $("rankhint").textContent = (mode === "now" ? "By share of time under advisory since 2018, under today's rules. " : "By share of time under advisory since May 2019, under DEP's rules at the time. DEP's notices rarely or never listed the last " + (45 - RANKED) + ". ") + (known ? (on ? on + (on === 1 ? " is" : " are") + " under advisory as of our last check." : "None were under advisory at our last check.") : "");
+  $("rankhint").textContent = (mode === "now" ? "By share of time under advisory since 2018, under today's rules. " : "By share of time under advisory since May 2019, under DEP's rules at the time. DEP's notices never listed the last " + (45 - RANKED) + ". ") + (known ? (on ? on + (on === 1 ? " is" : " are") + " under advisory as of our last check." : "None were under advisory at our last check.") : "");
   const ol = $("rank"), max = list[0].pct; ol.textContent = "";
   for (const b of list) {
     const rare = mode === "then" && !b.old;
     const li = el("li"), x = el("button"); x.type = "button"; if (b.n === cur.n) x.setAttribute("aria-current", "true");
     const n = el("span", "", b.n); if (state(b).k === "on") n.append(" ", el("span", "on", "⚠ now"));
     const t = el("span", "t"), i = el("i"); if (!rare) { i.style.width = b.pct / max * 100 + "%"; t.append(i); }
-    x.append(el("span", "no", rare ? "" : b.rank), n, el("span", "p", rare ? "rare" : b.pct + "%"), t);
+    x.append(el("span", "no", rare ? "" : b.rank), n, el("span", "p", rare ? "–" : b.pct + "%"), t);
     x.onclick = () => { choose(slug(b.n)); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
     li.append(x); ol.append(li);
   }

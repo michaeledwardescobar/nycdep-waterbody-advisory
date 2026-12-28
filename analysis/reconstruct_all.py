@@ -4,15 +4,15 @@ from DEP gauge records + DEP model parameters. Generalizes the Newtown
 Creek method:
 
   QC (automatic, per gauge, cross-validated against the other 13):
-    - spike glitches: hours > 3.2 in while other gauges are dry -> zeroed
+    - impossible hours: above 3.2 in while no other gauge reads even 0.2 in
+      -> replaced with the others' median, as are readings above 0.5 in within
+      three days of one while every other gauge is dry
     - dead windows: 30-day sum ~0 while others catch > 2 in -> masked
-    - at Newtown Creek and Tallman Island, Bowery Bay's gauge fills those masked
-      periods, as DEP's own notices from 2020 to 2023 show it did
-    - at North River from January to August 2020, Wards Island's gauge does. DEP
-      flagged North River as faulty and said it was using the "next closest" gauge
-      without naming it. Wards Island is the closest, and records the most similar rain
-    - elsewhere they stay blank, and storms touching them are left out. DEP
-      showed those gauges as reading zero, so it probably missed advisories
+
+  Stand-in gauges: when DEP judged a gauge faulty it used another one. STAND_IN
+  lists the dates, worked out from its notices (see recover_2019_rules.py).
+  Other dead windows stay blank, and storms touching them are left out. DEP
+  showed those gauges as reading zero, so it probably missed advisories.
 
   DEP's rules, replayed hour by hour with only the rain known at that hour:
     - Rain: DEP looks back 7 days (168 hours) and no further.
@@ -20,6 +20,11 @@ Creek method:
     - Trigger: the storm's total, rounded to 0.01 in, has reached the
       waterbody's threshold AND its wettest hour is above 0.05 in.
     - End: last rainy hour + ceil(a * depth^b) hours. More rain moves it.
+  The older rules (May 2019 to June 2026) differ in four ways:
+    - every waterbody triggers at 0.05 in, if a * depth^b is at least half an hour
+    - fractions of an hour are dropped, not rounded up
+    - before September 2020 there was no wettest-hour requirement
+    - a and b, and some gauges, are different
   So an advisory starts when the storm crosses the threshold, as on DEP's
   dashboard, not at the storm's first raindrop.
 
@@ -33,9 +38,10 @@ Creek method:
 
 Two histories are written:
   - today's rules applied to every year since 2018, for comparing years
-  - DEP's rules at the time: the 2019 to 2025 rules recovered from its notices
-    (see recover_2019_rules.py), then today's from RULES_CHANGED on. The real
-    change came somewhere between then and June 26, 2026.
+  - DEP's rules at the time: the older rules recovered from its notices (see
+    recover_2019_rules.py), then today's from RULES_CHANGED on. The older trigger,
+    rounding and gauges were still in use on June 26, 2026, but a and b had
+    changed by then, some time after the last public notice (Sep 10, 2025).
 
 Usage:  python analysis/reconstruct_all.py
 Writes: analysis/waterbody_summary.csv, analysis/all_waterbody_episodes.csv
@@ -51,11 +57,23 @@ ROOT = Path(__file__).resolve().parent.parent
 RAIN_DIR = ROOT / "data" / "rain_history"
 GAP = 6               # hours
 LOOKBACK = 168        # hours
-# Failed gauge: (the one used instead, from, to). Dates limit it to outages DEP flagged.
-STAND_IN = {"NC": ("BB", None, None), "TI": ("BB", None, None),
-            "NR": ("WI", "2020-01-01", "2020-08-31")}
+# (gauge, the one DEP used instead, from, to). Bowery Bay's dates come from which gauge
+# explains DEP's posted end times; the others from notices that name the gauge.
+# North River's stand-in was never named: Wards Island is this project's guess.
+STAND_IN = [
+    ("NC", "BB", "2019-08-22", "2019-09-08"), ("NC", "BB", "2020-09-05", "2022-05-10"),
+    ("NC", "BB", "2022-06-01", "2022-06-05"), ("NC", "BB", "2023-02-16", "2023-09-08"),
+    ("NC", "BB", "2024-03-09", "2024-03-15"), ("NC", "BB", "2025-03-20", "2025-04-20"),
+    ("TI", "BB", "2020-09-05", "2022-05-16"), ("TI", "BB", "2024-01-27", "2024-01-29"),
+    ("TI", "BB", "2025-03-18", "2025-04-20"),
+    ("CI", "OH", "2019-12-13", "2020-01-05"), ("CI", "OH", "2020-08-04", "2020-09-12"),
+    ("RH", "OH", "2019-12-13", "2020-02-14"), ("RH", "OH", "2020-03-28", "2020-04-20"),
+    ("JA", "26", "2019-11-23", "2020-01-05"), ("JA", "26", "2020-02-01", "2020-02-14"),
+    ("NR", "WI", "2020-01-11", "2020-09-05")]
+GUESSED = {"NR"}
+PEAK_FROM = pd.Timestamp("2020-09-01")       # wettest-hour requirement begins
 RULES_FROM = pd.Timestamp("2019-05-03")      # first notice under the 2019 rules
-RULES_CHANGED = pd.Timestamp("2025-09-11")   # the day after the last public notice
+RULES_CHANGED = pd.Timestamp("2026-06-26")   # DEP's new system goes live
 MIN_PEAK = 0.05       # inches; the wettest hour must be above this
 TOL = 1e-4
 EPOCH = pd.Timestamp("2018-01-01")
@@ -89,8 +107,13 @@ def qc(panel):
     # file happened to be read first (fixed Dec 2026).
     raw = panel.copy()
     for g in panel.columns:
-        others = raw.drop(columns=g).median(axis=1)
-        panel.loc[(raw[g] > 3.2) & (others < 0.02), g] = 0.0
+        rest = raw.drop(columns=g)
+        others = rest.median(axis=1)
+        bad = (raw[g] > 3.2) & (rest.max(axis=1) < 0.2)
+        # Smaller false readings come within days of the impossible ones.
+        near = bad.rolling(72, center=True, min_periods=1).max().astype(bool)
+        bad |= near & (raw[g] > 0.5) & (rest.max(axis=1) < 0.02)
+        panel.loc[bad, g] = others[bad]
         own30 = panel[g].rolling("30D").sum()
         oth30 = others.rolling("30D").sum()
         dead = (own30 < 0.1) & (oth30 > 2.0)
@@ -100,14 +123,13 @@ def qc(panel):
 
 
 def substitute(panel):
-    """Fill dead periods the way DEP's notices show it did (see STAND_IN).
-    Returns the filled readings and a table marking which hours were filled."""
+    """Swap in the gauges DEP used while others were faulty (see STAND_IN).
+    Returns the readings and a table marking which hours were swapped."""
     filled = pd.DataFrame(False, index=panel.index, columns=panel.columns)
     out = panel.copy()
-    for gauge, (other, start, end) in STAND_IN.items():
-        gap = panel[gauge].isna() & panel[other].notna()
-        filled.loc[start:end, gauge] = gap.loc[start:end]
-        out[gauge] = panel[gauge].where(~filled[gauge], panel[other])
+    for gauge, other, start, end in STAND_IN:
+        filled.loc[start:end, gauge] = panel.loc[start:end, other].notna()
+        out.loc[start:end, gauge] = panel.loc[start:end, other]
     return out, filled
 
 
@@ -140,12 +162,15 @@ def usable_rain(s):
     return t, inches
 
 
-def replay(t, inches, rules):
+def replay(t, inches, rules, old=False):
     """DEP's answer at every hour its 7-day window changes.
 
     Returns (points, until): from hour points[i] up to points[i + 1], DEP shows
     waterbody w under advisory until hour until[i, w] (-1 for no advisory).
+    With old=True, uses the older logic. An advisory lasts at least one hour there:
+    DEP listed those under an hour too, with an end time equal to the current hour.
     """
+    peak_from = (PEAK_FROM - EPOCH) // HOUR
     a, b = rules.wq_coeff_a.to_numpy(), rules.wq_coeff_b.to_numpy()
     threshold = rules.wq_threshold_in.to_numpy()
     points = np.unique(np.r_[t, t + LOOKBACK])
@@ -161,7 +186,12 @@ def replay(t, inches, rules):
         depth = np.round(np.add.reduceat(rain, begins), 2)
         wet_enough = np.maximum.reduceat(rain, begins) > MIN_PEAK + TOL
         for depth_k, end_k, ok in zip(depth, ends, wet_enough):
-            if ok:
+            if old and (ok or points[i] < peak_from):
+                length = a * depth_k ** b
+                on = (depth_k >= threshold - TOL) & (length >= 0.5)
+                expires = end_k + np.maximum(np.floor(length + 1e-9), 1).astype(int)
+                until[i] = np.where(on, np.maximum(until[i], expires), until[i])
+            elif ok and not old:
                 on = depth_k >= threshold - TOL
                 expires = end_k + np.ceil(a * depth_k ** b).astype(int)
                 until[i] = np.where(on, np.maximum(until[i], expires), until[i])
@@ -209,7 +239,8 @@ def check_live(replays, panel):
 
 
 def load_old_rules():
-    """The 2019 to 2025 rules, for the waterbodies where they could be recovered."""
+    """The 2019 to 2025 rules, for the waterbodies where they could be recovered.
+    trigger_in is the smallest storm that brings an advisory of half an hour."""
     r = pd.read_csv(ROOT / "data/model_config/rules_2019_2025.csv", dtype={"gauge": str})
     return r.rename(columns=dict(threshold_in="wq_threshold_in", coeff_a="wq_coeff_a",
                                  coeff_b="wq_coeff_b", gauge="sensor_id"))
@@ -223,11 +254,11 @@ def at_the_time(panel, wb, current, data_end):
     rows, episodes = [], []
     for gauge, rules in old.groupby("sensor_id"):
         known = rules.dropna(subset=["wq_coeff_a"])
-        points, until = replay(*usable_rain(panel[gauge]), known)
+        points, until = replay(*usable_rain(panel[gauge]), known, old=True)
         good_before = panel[gauge][RULES_FROM:RULES_CHANGED - HOUR].notna().sum()
         for w in rules.itertuples():
             row = dict(waterbody=w.waterbody, gauge_then=gauge, gauge_now=now[w.waterbody],
-                       threshold_then_in=w.wq_threshold_in, listed=w.listed,
+                       threshold_then_in=w.trigger_in, listed=w.listed,
                        checkable=w.checkable)
             after = current[w.waterbody]
             after = after[after[:, 1] > change]
