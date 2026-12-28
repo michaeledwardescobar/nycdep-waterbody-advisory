@@ -55,7 +55,7 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 
 - **Today's rules, against DEP's live system:** both formulas have been checked against everything DEP has served since July 7, 2026. All advisory values (more than 49,000) and all 2,240 overflow volumes match. The advisory check repeats daily.
 - **Older rules, against DEP's notices (May 2019 to September 2025):** they agree on whether a waterbody was listed 95% of the time. End times match exactly 71% of the time, and within an hour 86%.
-- **Both, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 581 of 590 reporting days (98%) had a modeled advisory. Of the other 9, two were pipe breaks and seven had 0.2 inches of rain or less.
+- **Rules at the time, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 581 of 590 reporting days (98%) had a modeled advisory. Today's rules give 576. Of the other 9, two were pipe breaks and seven had 0.2 inches of rain or less.
 
 ## Limits
 
