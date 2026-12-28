@@ -9,9 +9,9 @@ Usage:
     python clean_sprtk.py SPRTK_Data.xlsx [output_dir]
 
 Source: https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know
-Known limitations of the source data (as of the July 2026 download):
-  - Coverage ends 2025-11-30 despite "through current" labeling; no 2026 tabs.
-  - "December 2025" tab actually contains November 2025 records.
+Known limitations of the source data (as of the December 28, 2026 download):
+  - NYC filings run through November 2026. There are none dated December 2025:
+    the "December 2025" tab actually contains November 2025 records.
   - Nov/Dec 2021 tabs are cumulative dumps padded with ~6k blank rows each.
   - DEC does not QC submissions: durations are free text, volumes mix units,
     reason field contains comma-duplication artifacts.

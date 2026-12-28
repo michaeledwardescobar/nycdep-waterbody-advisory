@@ -8,7 +8,11 @@ Creek method:
     - dead windows: 30-day sum ~0 while others catch > 2 in -> masked
     - at Newtown Creek and Tallman Island, Bowery Bay's gauge fills those masked
       periods, as DEP's own notices from 2020 to 2023 show it did
-    - elsewhere they stay blank, and storms touching them are left out
+    - at North River from January to August 2020, Wards Island's gauge does. DEP
+      flagged North River as faulty and said it was using the "next closest" gauge
+      without naming it. Wards Island is the closest, and records the most similar rain
+    - elsewhere they stay blank, and storms touching them are left out. DEP
+      showed those gauges as reading zero, so it probably missed advisories
 
   DEP's rules, replayed hour by hour with only the rain known at that hour:
     - Rain: DEP looks back 7 days (168 hours) and no further.
@@ -27,8 +31,15 @@ Creek method:
   TOL absorbs 32-bit float noise (0.04 can arrive as 0.0400000028).
   Percentages use each gauge's reliable hours only.
 
+Two histories are written:
+  - today's rules applied to every year since 2018, for comparing years
+  - DEP's rules at the time: the 2019 to 2025 rules recovered from its notices
+    (see recover_2019_rules.py), then today's from RULES_CHANGED on. The real
+    change came somewhere between then and June 26, 2026.
+
 Usage:  python analysis/reconstruct_all.py
 Writes: analysis/waterbody_summary.csv, analysis/all_waterbody_episodes.csv
+        and the same two files ending in _at_the_time.csv
 """
 import json
 
@@ -40,7 +51,11 @@ ROOT = Path(__file__).resolve().parent.parent
 RAIN_DIR = ROOT / "data" / "rain_history"
 GAP = 6               # hours
 LOOKBACK = 168        # hours
-STAND_IN = {"NC": "BB", "TI": "BB"}     # gauge: the one DEP used when it failed
+# Failed gauge: (the one used instead, from, to). Dates limit it to outages DEP flagged.
+STAND_IN = {"NC": ("BB", None, None), "TI": ("BB", None, None),
+            "NR": ("WI", "2020-01-01", "2020-08-31")}
+RULES_FROM = pd.Timestamp("2019-05-03")      # first notice under the 2019 rules
+RULES_CHANGED = pd.Timestamp("2025-09-11")   # the day after the last public notice
 MIN_PEAK = 0.05       # inches; the wettest hour must be above this
 TOL = 1e-4
 EPOCH = pd.Timestamp("2018-01-01")
@@ -89,9 +104,10 @@ def substitute(panel):
     Returns the filled readings and a table marking which hours were filled."""
     filled = pd.DataFrame(False, index=panel.index, columns=panel.columns)
     out = panel.copy()
-    for gauge, other in STAND_IN.items():
-        filled[gauge] = panel[gauge].isna() & panel[other].notna()
-        out[gauge] = panel[gauge].fillna(panel[other])
+    for gauge, (other, start, end) in STAND_IN.items():
+        gap = panel[gauge].isna() & panel[other].notna()
+        filled.loc[start:end, gauge] = gap.loc[start:end]
+        out[gauge] = panel[gauge].where(~filled[gauge], panel[other])
     return out, filled
 
 
@@ -192,12 +208,61 @@ def check_live(replays, panel):
               "advisories; DEP may have changed its rules.")
 
 
+def load_old_rules():
+    """The 2019 to 2025 rules, for the waterbodies where they could be recovered."""
+    r = pd.read_csv(ROOT / "data/model_config/rules_2019_2025.csv", dtype={"gauge": str})
+    return r.rename(columns=dict(threshold_in="wq_threshold_in", coeff_a="wq_coeff_a",
+                                 coeff_b="wq_coeff_b", gauge="sensor_id"))
+
+
+def at_the_time(panel, wb, current, data_end):
+    """History under the rules DEP was using at the time, since RULES_FROM."""
+    begin, change = ((t - EPOCH) // HOUR for t in (RULES_FROM, RULES_CHANGED))
+    old = load_old_rules()
+    now = wb.set_index("waterbody").sensor_id
+    rows, episodes = [], []
+    for gauge, rules in old.groupby("sensor_id"):
+        known = rules.dropna(subset=["wq_coeff_a"])
+        points, until = replay(*usable_rain(panel[gauge]), known)
+        good_before = panel[gauge][RULES_FROM:RULES_CHANGED - HOUR].notna().sum()
+        for w in rules.itertuples():
+            row = dict(waterbody=w.waterbody, gauge_then=gauge, gauge_now=now[w.waterbody],
+                       threshold_then_in=w.wq_threshold_in, listed=w.listed,
+                       checkable=w.checkable)
+            after = current[w.waterbody]
+            after = after[after[:, 1] > change]
+            after[:, 0] = after[:, 0].clip(change)
+            before = np.empty((0, 2), np.int64)
+            if w.waterbody in set(known.waterbody):
+                k = list(known.waterbody).index(w.waterbody)
+                before = episodes_from(points, until[:, k]) + 1
+                before = before[(before[:, 1] > begin) & (before[:, 0] < change)]
+                before = before.clip(begin, change)
+                if len(before) and len(after) and before[-1, 1] == after[0, 0]:
+                    after[0, 0], before = before[-1, 0], before[:-1]
+                ep = np.r_[before, after]
+                hours = good_before + panel[now[w.waterbody]][RULES_CHANGED:].notna().sum()
+                passed = (ep[:, 1].clip(max=data_end) - ep[:, 0]).clip(0).sum()
+                row.update(episodes_per_yr=round(len(ep) / hours * 8766, 1),
+                           pct_time=round(100 * passed / hours, 1),
+                           median_dur_hr=round(np.median(ep[:, 1] - ep[:, 0])))
+            rows.append(row)
+            for ep, name in ((before, "2019"), (after, "2026")):
+                episodes.append(pd.DataFrame(dict(
+                    waterbody=w.waterbody, start=EPOCH + ep[:, 0] * HOUR,
+                    until=EPOCH + ep[:, 1] * HOUR,
+                    dur_hr=(ep[:, 1] - ep[:, 0]).astype(float), rules=name)))
+    return (pd.DataFrame(rows).sort_values(["pct_time", "waterbody"],
+                                           ascending=[False, True]),
+            pd.concat(episodes).sort_values(["waterbody", "start"]))
+
+
 def main():
     wb = load_params()
     panel, _ = load_clean()
     data_end = to_hours(panel.index[-1:])[0] + 1
 
-    rows, episodes, replays = [], [], {}
+    rows, episodes, replays, current = [], [], {}, {}
     for gauge, rules in wb.groupby("sensor_id"):
         points, until = replay(*usable_rain(panel[gauge]), rules)
         reliable = panel[gauge].notna().sum()
@@ -207,6 +272,7 @@ def main():
             # +1: from DEP's hour labels to clock time.
             ep = episodes_from(points, until[:, k]) + 1
             ep = ep[ep[:, 0] <= data_end]
+            current[w.waterbody] = ep.copy()
             dur = ep[:, 1] - ep[:, 0]
             # The latest advisory may run past the data; count only what has passed.
             passed = (np.minimum(ep[:, 1], data_end) - ep[:, 0]).clip(0).sum()
@@ -226,7 +292,10 @@ def main():
         out / "waterbody_summary.csv", index=False)
     pd.concat(episodes).sort_values(["waterbody", "start"]).to_csv(
         out / "all_waterbody_episodes.csv", index=False)
-    print("Wrote waterbody_summary.csv and all_waterbody_episodes.csv")
+    summary, eps = at_the_time(panel, wb, current, data_end)
+    summary.to_csv(out / "waterbody_summary_at_the_time.csv", index=False)
+    eps.to_csv(out / "all_waterbody_episodes_at_the_time.csv", index=False)
+    print("Wrote both histories")
     check_live(replays, panel)
 
 

@@ -103,8 +103,15 @@ Each of the 45 entries describes one waterbody. In plain terms:
   record advisories from a rain event on June 25-26, 2026 and the old system was
   switched off mid-advisory. 
 
-Because the parameters have provably changed over time, the reconstructed
-advisory history in this repository should be read as *the advisory record as
-DEP's current model sees it* — one consistent yardstick applied to the full
-rainfall record — rather than a replay of exactly what the dashboard displayed
-on any given day in the past.
+## What the table shows about DEP's last day on the old system
+
+The 11 waterbodies active on June 26, 2026 fit today's *a* and *b* exactly, once
+one fixed 3-hour offset in the stored times is removed. They don't fit the numbers
+behind DEP's 2019 to 2025 notices. So DEP changed its water quality formula before it
+changed systems, some time after its last public notice on September 10, 2025. On that
+day it still used the older gauge assignments, and a trigger near 0.1 inches.
+
+## The two histories
+
+`reconstruct_all.py` writes the history twice: under DEP's rules at the time
+(recovered by `recover_2019_rules.py`), and under today's rules for every year.

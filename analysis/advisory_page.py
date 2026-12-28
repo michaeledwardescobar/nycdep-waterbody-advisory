@@ -6,8 +6,9 @@ Pick a waterbody and see: whether DEP listed it under advisory at the last check
 how often it has been under advisory since 2018, and how it ranks citywide.
 
 Inputs (all already in the repo):
-  analysis/all_waterbody_episodes.csv, analysis/waterbody_summary.csv
-      the reconstruction, written by reconstruct_all.py
+  analysis/all_waterbody_episodes*.csv, analysis/waterbody_summary*.csv
+      the reconstruction, written by reconstruct_all.py. The page can show it
+      under DEP's rules at the time (the default) or today's rules throughout
   analysis/cso_volume_by_year.csv, written by cso_volume_history.py
   data/rain_history/      to know when each gauge was reliable
   data/advisory_log_*.csv DEP's own advisories, for the status at the last poll
@@ -76,6 +77,25 @@ def day_ranges(mask):
     return out
 
 
+def by_year(e, years, good_hours, start, data_end):
+    """Percent of each year's reliable gauge hours spent under advisory."""
+    out = []
+    for y in years:
+        a = max(pd.Timestamp(y, 1, 1), start)
+        b = min(pd.Timestamp(y + 1, 1, 1), data_end)
+        if b <= a or good_hours.get(y, 0) < MIN_RELIABLE * ((b - a) / HOUR):
+            out.append(None)
+            continue
+        under = ((e.until.clip(upper=b) - e.start.clip(lower=a)) / HOUR).clip(lower=0)
+        out.append(round(min(100, 100 * under.sum() / good_hours[y]), 1))
+    return out
+
+
+def hour_pairs(e):
+    return [[int((s - EPOCH) / HOUR), int((u - s) / HOUR)]
+            for s, u in zip(e.start, e.until)]
+
+
 def build_data():
     summary = pd.read_csv(HERE / "waterbody_summary.csv", dtype={"gauge": str})
     eps = pd.read_csv(HERE / "all_waterbody_episodes.csv",
@@ -89,8 +109,16 @@ def build_data():
     out_days = {g: day_ranges((~ok[g]).groupby(ok.index.normalize()).mean() >= 0.5)
                 for g in panel.columns}
 
-    stand_in = {g: dict(by=ra.STAND_IN[g], days=day_ranges(
-        filled[g].groupby(ok.index.normalize()).mean() >= 0.5)) for g in ra.STAND_IN}
+    # DEP named Bowery Bay in its notices; Wards Island is this project's guess.
+    stand_in = {g: dict(by=by, named=by == "BB", days=day_ranges(
+        filled[g].groupby(ok.index.normalize()).mean() >= 0.5))
+        for g, (by, _, _) in ra.STAND_IN.items()}
+    then = pd.read_csv(HERE / "waterbody_summary_at_the_time.csv",
+                       dtype={"gauge_then": str, "gauge_now": str})
+    then["rank"] = then.pct_time.rank(method="min", ascending=False)
+    then = then.set_index("waterbody")
+    eps_then = pd.read_csv(HERE / "all_waterbody_episodes_at_the_time.csv",
+                           parse_dates=["start", "until"])
     cso = pd.read_csv(HERE / "cso_volume_by_year.csv")
 
     summary = summary.sort_values("pct_time", ascending=False, kind="stable")
@@ -100,25 +128,32 @@ def build_data():
     bodies = []
     for w in summary.itertuples():
         e = eps[eps.waterbody == w.waterbody].sort_values("start")
-        by_year = []
-        for y in years:
-            a, b = pd.Timestamp(y, 1, 1), min(pd.Timestamp(y + 1, 1, 1), data_end)
-            good = good_hours.loc[y, w.gauge]
-            if good < MIN_RELIABLE * ((b - a) / HOUR):
-                by_year.append(None)
-                continue
-            under = ((e.until.clip(upper=b) - e.start.clip(lower=a)) / HOUR).clip(lower=0)
-            by_year.append(round(min(100, 100 * under.sum() / good), 1))
+        volumes = cso[cso.waterbody == w.waterbody]
+        t = then.loc[w.waterbody]
+        old = dict(seen=[int(t.listed), int(t.checkable)])
+        if pd.notna(t.pct_time):
+            good = pd.concat([ok[t.gauge_then][ra.RULES_FROM:ra.RULES_CHANGED - HOUR],
+                              ok[t.gauge_now][ra.RULES_CHANGED:]])
+            et = eps_then[eps_then.waterbody == w.waterbody].sort_values("start")
+            old.update(
+                g0=t.gauge_then, thr0=t.threshold_then_in, pct=t.pct_time,
+                rank=int(t["rank"]), per=round(t.episodes_per_yr),
+                med=int(t.median_dur_hr), ep=hour_pairs(et),
+                yr=by_year(et, years, good.groupby(good.index.year).sum(),
+                           ra.RULES_FROM, data_end),
+                cso=[[int(v.year), round(v.volume_then_mg), int(v.gauge_then_pct)]
+                     for v in volumes.dropna().itertuples()])
         bodies.append(dict(
             n=w.waterbody, g=w.gauge, thr=w.threshold_in, pct=w.pct_time,
-            rank=w.rank, per=round(w.episodes_per_yr), med=w.median_dur_hr, yr=by_year,
+            rank=w.rank, per=round(w.episodes_per_yr), med=w.median_dur_hr,
+            yr=by_year(e, years, good_hours[w.gauge], EPOCH, data_end), then=old,
             cso=[[int(v.year), round(v.volume_mg), int(v.gauge_pct)] for v in
-                 cso[cso.waterbody == w.waterbody].itertuples()],
-            ep=[[int((s - EPOCH) / HOUR), int((u - s) / HOUR)]
-                for s, u in zip(e.start, e.until)]))
+                 volumes.itertuples()],
+            ep=hour_pairs(e)))
     return dict(
         bodies=bodies, years=years, gauges=GAUGES, out=out_days, standIn=stand_in,
         endHour=int((data_end - EPOCH) / HOUR),
+        thenFrom=(ra.RULES_FROM - EPOCH).days, changed=(ra.RULES_CHANGED - EPOCH).days,
         status=last_status(len(bodies)),
         built=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
 

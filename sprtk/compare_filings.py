@@ -5,6 +5,7 @@ sewer overflow filings NYC DEP makes to New York State (SPRTK).
 
 Two questions:
   1. On days DEP filed, was at least one waterbody under a modeled advisory?
+     Asked of both histories: DEP's rules at the time, and today's rules.
   2. When a storm put 10 or more waterbodies under advisory, did DEP file that
      day or the next?
 
@@ -27,8 +28,9 @@ def main():
     filings = pd.read_csv(source, parse_dates=["start_dt"])
     filings = filings[filings.facility.str.contains("City Wide CSO", na=False)].copy()
     filings["day"] = filings.start_dt.dt.normalize()
-    eps = pd.read_csv(ROOT / "analysis/all_waterbody_episodes.csv",
-                      parse_dates=["start", "until"])
+    eps, today = (pd.read_csv(ROOT / "analysis" / f, parse_dates=["start", "until"])
+                  for f in ("all_waterbody_episodes_at_the_time.csv",
+                            "all_waterbody_episodes.csv"))
     rain = pd.DataFrame({
         f.stem: pd.read_csv(f, parse_dates=["occurred_on"])
         .drop_duplicates("occurred_on").set_index("occurred_on").precip_in
@@ -36,7 +38,7 @@ def main():
     # A gauge reading over 3.2 in/hr is a glitch far more often than a storm.
     daily = rain.where(rain <= 3.2).resample("D").sum()
 
-    def active(day):
+    def active(day, eps=eps):
         return eps[(eps.start < day + DAY) & (eps["until"] > day)].waterbody.nunique()
 
     days = {d: active(d) for d in filings.day.unique()}
@@ -50,6 +52,8 @@ def main():
     hit = sum(n > 0 for n in days.values())
     print(f"{len(filings)} filings on {len(days)} days, {filings.day.min():%b %Y} "
           f"to {filings.day.max():%b %Y}")
+    hit_today = sum(active(d, today) > 0 for d in days)
+    print(f"   With today's rules: {hit_today} of {len(days)}")
     print(f"1. {hit} of {len(days)} filing days ({100 * hit / len(days):.0f}%) had a "
           "modeled advisory")
     print(filings[filings.waterbodies_under_advisory == 0][
