@@ -4,7 +4,8 @@ decoded Dec 27, 2026, and a check of it against every volume DEP has served.
 
     volume = a + b*D + c*T + d*D^2 + e*T^2 + f*D*T
 
-  D  storm depth so far, inches, at the waterbody's ONE assigned DEP gauge
+  D  storm depth so far, inches, at the waterbody's ONE assigned DEP gauge,
+     rounded to a hundredth of an inch
   T  storm duration so far, hours: first rainy hour through last, inclusive
   a..f  the six coefficients DEP publishes for each waterbody, in that order
 
@@ -20,8 +21,11 @@ every waterbody on a gauge, which rules out airport gauges or a mix of gauges.
 Earlier versions of this script assumed the second input was peak intensity
 and read the coefficients in the order D, D^2, peak, peak^2 (R2 about 0.85).
 
-Remaining small misses are storms with readings such as 0.122775 in: DEP seems
-to have revised those hours after computing the volume.
+Why the rounding: a gauge counts rain in 0.01 in steps, and DEP's feed often
+splits one step across two hours (0.122775 + 0.137225 = 0.26). Now and then a
+storm keeps one part of a step without the other, leaving a stray 0.002775 in
+the total. DEP drops it. With rounding, every volume logged since July 2026
+matches to four decimals; without it, 52 of 2,240 were slightly off.
 
 Usage:  python analysis/estimate_cso_volume.py
 Writes: analysis/cso_estimator_log.csv — one row APPENDED per run, so a change
@@ -65,7 +69,7 @@ def storm_so_far(gauge, at):
     new = rain.index.to_series().diff() > pd.Timedelta(hours=GAP_HR)
     storm = rain[new.cumsum() == new.sum()]
     hour = pd.Timedelta(hours=1)
-    return (storm.sum(), (storm.index[-1] - storm.index[0]) / hour + 1,
+    return (round(storm.sum(), 2), (storm.index[-1] - storm.index[0]) / hour + 1,
             storm.max(), (at - storm.index[-1]) / hour)
 
 
@@ -106,12 +110,12 @@ def main():
     real = obs[obs.volume > 0]
     err = (real.model - real.volume).abs()
     r2 = 1 - (err**2).sum() / ((real.volume - real.volume.mean())**2).sum()
-    matched = 100 * (err < 0.01).mean()
+    matched = 100 * (err < 0.001).mean()
     print(f"{len(real)} volumes at {real.waterbody.nunique()} waterbodies: "
-          f"R2 = {r2:.5f}, {matched:.1f}% match DEP to within 0.01, "
+          f"R2 = {r2:.5f}, {matched:.1f}% match DEP to within 0.001, "
           f"largest miss {err.max():.2f}")
     print(f"{len(obs)} rows: {listing_pct:.2f}% agree on whether DEP lists a volume")
-    if matched < 90:
+    if matched < 98:
         print("::warning::Match rate has dropped; DEP may have changed the formula.")
 
     new = not LOG.exists()
