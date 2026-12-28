@@ -63,7 +63,7 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
   - Two were pipe breaks.
   - Two, on September 21 and 23, 2025, came while the Rockaway gauge was reporting impossible rain and the other 13 were almost dry.
   - One was rain that began at 10 PM and triggered advisories the next day.
-  - Five had only gentle rain, 0.05 to 0.2 inches, and DEP's notices show no advisory either.
+  - Five had only gentle rain, 0.05 to 0.2 inches, too little to trigger an advisory. DEP sent no public notice around those days, but it doesn't send one for every advisory.
 
 ## Limits
 
