@@ -1,10 +1,10 @@
 waterbody,gauge,threshold_in,episodes_per_yr,adv_hours_per_yr,pct_time,median_dur_hr
 Coney Island Creek,CI,0.05,41.9,3358,38.3,71
 "Hutchinson River, Lower",HP,0.05,49.6,2971,33.9,50
-"Bronx River, Lower",HP,0.05,50.7,2920,33.3,50
+"Bronx River, Lower",HP,0.05,50.7,2921,33.3,50
 Flushing Creek,TI,0.05,47.6,2832,32.3,48
 "Newtown Creek, Upper",NC,0.23,41.8,2513,28.7,51
-"Fresh Kills, Upper",PR,0.15,48.2,2093,23.9,34
+"Fresh Kills, Upper",PR,0.15,48.2,2094,23.9,34
 Alley Creek,TI,0.05,53.9,2030,23.2,31
 Bergen Basin,JA,0.05,54.1,1853,21.1,27
 Fresh Creek,26,0.05,55.5,1751,20.0,26
@@ -15,10 +15,10 @@ Flushing Bay,BB,0.19,46.0,1716,19.6,31
 Gravesend Bay,OH,0.1,54.6,1396,15.9,20
 Westchester Creek,HP,0.19,50.1,1351,15.4,19
 "Fresh Kills, Lower",PR,0.16,53.6,1329,15.2,17
-"Gowanus Canal, Outer",RH,0.46,31.8,1328,15.2,34
-Hendrix Creek,26,0.09,57.3,1316,15.0,17
+"Gowanus Canal, Outer",RH,0.46,31.8,1329,15.2,34
+Hendrix Creek,26,0.09,57.3,1315,15.0,17
 "Gowanus Canal, Inner",RH,0.23,48.4,1068,12.2,16
-Erie Basin,RH,0.27,45.9,989,11.3,15
+Erie Basin,RH,0.27,45.8,989,11.3,15
 Harlem River,WI,0.5,30.2,861,9.8,24
 Newark Bay,PR,0.39,35.4,834,9.5,16
 Sheepshead Bay,CI,0.18,49.6,837,9.5,13
