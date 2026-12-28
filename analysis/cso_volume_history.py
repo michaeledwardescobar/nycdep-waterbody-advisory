@@ -95,8 +95,10 @@ def main():
                               gauge_then_pct=(share_then.loc[y, g_then]
                                               if y in share_then.index else None)))
     allrows = pd.concat(rows)
-    allrows["gauge"] = [STAND_IN[g][0] if x else g
-                        for g, x in zip(allrows.gauge, allrows.stand_in)]
+    for g, other, a, b in STAND_IN:
+        swapped = (allrows.stand_in & (allrows.gauge == g) & (allrows.start >= a)
+                   & (allrows.start < pd.Timestamp(b) + pd.Timedelta(days=1)))
+        allrows.loc[swapped, "gauge"] = other
     allrows[["waterbody", "gauge", "start", "end", "depth", "hours", "volume_mg"]].rename(
         columns=dict(depth="rain_in")).sort_values(["waterbody", "start"]).to_csv(
         OUT / "cso_storms.csv", index=False)

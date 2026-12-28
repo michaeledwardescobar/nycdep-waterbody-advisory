@@ -109,10 +109,10 @@ def build_data():
     out_days = {g: day_ranges((~ok[g]).groupby(ok.index.normalize()).mean() >= 0.5)
                 for g in panel.columns}
 
-    # DEP named Bowery Bay in its notices; Wards Island is this project's guess.
-    stand_in = {g: dict(by=by, named=by == "BB", days=day_ranges(
+    stand_in = {g: dict(by=by, named=g not in ra.GUESSED, days=day_ranges(
         filled[g].groupby(ok.index.normalize()).mean() >= 0.5))
-        for g, (by, _, _) in ra.STAND_IN.items()}
+        for g, by, _, _ in ra.STAND_IN}
+    rules = pd.read_csv(ra.ROOT / "data/model_config/rules_2019_2025.csv").set_index("waterbody")
     then = pd.read_csv(HERE / "waterbody_summary_at_the_time.csv",
                        dtype={"gauge_then": str, "gauge_now": str})
     then["rank"] = then.pct_time.rank(method="min", ascending=False)
@@ -131,6 +131,10 @@ def build_data():
         volumes = cso[cso.waterbody == w.waterbody]
         t = then.loc[w.waterbody]
         old = dict(seen=[int(t.listed), int(t.checkable)])
+        if pd.notna(rules.over_in[w.waterbody]):
+            old["over"] = rules.over_in[w.waterbody]
+        elif isinstance(rules.note[w.waterbody], str):
+            old["rough"] = True
         if pd.notna(t.pct_time):
             good = pd.concat([ok[t.gauge_then][ra.RULES_FROM:ra.RULES_CHANGED - HOUR],
                               ok[t.gauge_now][ra.RULES_CHANGED:]])
