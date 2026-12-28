@@ -2,15 +2,15 @@ waterbody,gauge,threshold_in,episodes_per_yr,adv_hours_per_yr,pct_time,median_du
 Coney Island Creek,CI,0.05,41.9,3358,38.3,71
 "Hutchinson River, Lower",HP,0.05,49.6,2971,33.9,50
 "Bronx River, Lower",HP,0.05,50.7,2921,33.3,50
-Flushing Creek,TI,0.05,47.6,2832,32.3,48
-"Newtown Creek, Upper",NC,0.23,41.8,2513,28.7,51
+Flushing Creek,TI,0.05,47.7,2842,32.4,48
+"Newtown Creek, Upper",NC,0.23,41.0,2451,28.0,50
 "Fresh Kills, Upper",PR,0.15,48.2,2094,23.9,34
-Alley Creek,TI,0.05,53.9,2030,23.2,31
+Alley Creek,TI,0.05,54.1,2038,23.3,31
 Bergen Basin,JA,0.05,54.1,1853,21.1,27
 Fresh Creek,26,0.05,55.5,1751,20.0,26
 Thurston Basin,JA,0.05,55.4,1756,20.0,24
 Flushing Bay,BB,0.19,46.0,1716,19.6,31
-"Newtown Creek, Lower",NC,0.3,40.7,1639,18.7,32
+"Newtown Creek, Lower",NC,0.3,39.5,1597,18.2,32
 "Arthur Kill, Upper",OB,0.1,58.7,1474,16.8,20
 Gravesend Bay,OH,0.1,54.6,1396,15.9,20
 Westchester Creek,HP,0.19,50.1,1351,15.4,19
@@ -30,15 +30,15 @@ Shellbank Basin,JA,0.34,37.3,686,7.8,14
 Paerdegat Basin,CI,0.38,33.7,648,7.4,15
 Hudson River (Manhattan),NR,0.41,34.9,617,7.0,14
 Gerritsen Creek,RK,0.4,33.4,563,6.4,12
-Little Neck Bay,TI,0.46,32.3,551,6.3,13
+Little Neck Bay,TI,0.46,32.5,551,6.3,13
 Spring Creek,26,0.64,23.0,527,6.0,19
-"East River, Lower",NC,0.8,23.5,419,4.8,12
-East River (RFK to Whitestone),TI,0.61,26.0,413,4.7,12
+East River (RFK to Whitestone),TI,0.61,26.0,411,4.7,12
+"East River, Lower",NC,0.8,23.0,413,4.7,12
 "Arthur Kill, Lower",OB,0.7,22.1,375,4.3,12
 Hudson River (Bronx),WI,0.62,26.8,353,4.0,11
 Jamaica Bay (Queens),JA,0.74,19.8,265,3.0,10
-Powell Cove,TI,0.9,17.1,232,2.6,11
-East River (near Throgs Neck),TI,1.0,13.8,205,2.3,12
+Powell Cove,TI,0.9,16.9,231,2.6,11
+East River (near Throgs Neck),TI,1.0,13.7,204,2.3,12
 Lower New York Bay,OB,1.3,7.9,115,1.3,11
 Mill Basin,CI,1.34,5.7,104,1.2,11
 Eastchester Bay,HP,1.53,7.2,100,1.1,10

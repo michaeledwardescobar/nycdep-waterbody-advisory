@@ -8,6 +8,7 @@ how often it has been under advisory since 2018, and how it ranks citywide.
 Inputs (all already in the repo):
   analysis/all_waterbody_episodes.csv, analysis/waterbody_summary.csv
       the reconstruction, written by reconstruct_all.py
+  analysis/cso_volume_by_year.csv, written by cso_volume_history.py
   data/rain_history/      to know when each gauge was reliable
   data/advisory_log_*.csv DEP's own advisories, for the status at the last poll
 
@@ -79,7 +80,7 @@ def build_data():
     summary = pd.read_csv(HERE / "waterbody_summary.csv", dtype={"gauge": str})
     eps = pd.read_csv(HERE / "all_waterbody_episodes.csv",
                       parse_dates=["start", "until"])
-    panel = ra.qc(ra.load_panel())
+    panel, filled = ra.load_clean()
     data_end = panel.index.max() + HOUR      # hour labels mark the hour's start
     years = list(range(EPOCH.year, data_end.year + 1))
 
@@ -87,6 +88,10 @@ def build_data():
     good_hours = ok.groupby(ok.index.year).sum()
     out_days = {g: day_ranges((~ok[g]).groupby(ok.index.normalize()).mean() >= 0.5)
                 for g in panel.columns}
+
+    stand_in = {g: dict(by=ra.STAND_IN[g], days=day_ranges(
+        filled[g].groupby(ok.index.normalize()).mean() >= 0.5)) for g in ra.STAND_IN}
+    cso = pd.read_csv(HERE / "cso_volume_by_year.csv")
 
     summary = summary.sort_values("pct_time", ascending=False, kind="stable")
     # Equal percentages share a rank.
@@ -107,10 +112,12 @@ def build_data():
         bodies.append(dict(
             n=w.waterbody, g=w.gauge, thr=w.threshold_in, pct=w.pct_time,
             rank=w.rank, per=round(w.episodes_per_yr), med=w.median_dur_hr, yr=by_year,
+            cso=[[int(v.year), round(v.volume_mg), int(v.gauge_pct)] for v in
+                 cso[cso.waterbody == w.waterbody].itertuples()],
             ep=[[int((s - EPOCH) / HOUR), int((u - s) / HOUR)]
                 for s, u in zip(e.start, e.until)]))
     return dict(
-        bodies=bodies, years=years, gauges=GAUGES, out=out_days,
+        bodies=bodies, years=years, gauges=GAUGES, out=out_days, standIn=stand_in,
         endHour=int((data_end - EPOCH) / HOUR),
         status=last_status(len(bodies)),
         built=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
