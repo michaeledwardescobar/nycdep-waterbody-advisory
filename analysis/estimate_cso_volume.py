@@ -13,7 +13,7 @@ decoded Dec 27, 2026, and a check of it against every volume DEP has served.
   Listed when: depth >= 0.1 in, wettest hour >= 0.05 in, volume > 0, and it
   rained in the last 6 hours. "Duration" is just 6 minus hours since rain.
   DEP also publishes a 0.5 volume threshold, but does not appear to apply it.
-  DEP doesn't state the volume's unit in this feed.
+  Volumes are in million gallons (MG).
 
 How it was found: waterbodies sharing a gauge give several equations in the
 same two unknowns. Solving them backwards showed one pair of values explains
@@ -112,8 +112,8 @@ def main():
     r2 = 1 - (err**2).sum() / ((real.volume - real.volume.mean())**2).sum()
     matched = 100 * (err < 0.001).mean()
     print(f"{len(real)} volumes at {real.waterbody.nunique()} waterbodies: "
-          f"R2 = {r2:.5f}, {matched:.1f}% match DEP to within 0.001, "
-          f"largest miss {err.max():.2f}")
+          f"R2 = {r2:.5f}, {matched:.1f}% match DEP to within 0.001 MG, "
+          f"largest miss {err.max():.2f} MG")
     print(f"{len(obs)} rows: {listing_pct:.2f}% agree on whether DEP lists a volume")
     if matched < 98:
         print("::warning::Match rate has dropped; DEP may have changed the formula.")

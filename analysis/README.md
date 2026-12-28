@@ -27,7 +27,7 @@ The logic works like this:
    as one storm. A dry break of more than a few hours ends the storm.
 2. **Check whether the storm was big enough.** Each waterbody has a trigger
    amount (its threshold). If the storm's total rainfall meets or exceeds it,
-   an advisory begins.
+   an advisory begins, in the hour the total gets there.
 3. **Calculate how long the advisory lasts.** A formula turns the storm's size
    into a number of hours. The clock starts at the last rainy hour; when the
    hours run out, the advisory ends.
@@ -67,7 +67,7 @@ Each of the 45 entries describes one waterbody. In plain terms:
   model's tuning knobs, set individually per waterbody. 
   DEP's current system combines six numbers like these as
   volume = A + B·depth + C·hours + D·depth² + E·hours² + F·depth·hours, using the
-  storm's rainfall in inches and its duration in hours; see
+  storm's rainfall in inches and its duration in hours, giving million gallons; see
   `estimate_cso_volume.py`. The old system probably used the same equation, but
   we have no old volumes to check that against. Waterbodies showing all zeros (13 of them)
   had no CSO curve set at all.
