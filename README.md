@@ -1,91 +1,84 @@
 # NYC Waterbody Advisory History
 
-An open, continuously updated record of New York City's waterbody advisories, which are the official warnings that tell the public when it's unsafe to swim, kayak, or otherwise touch the water in the city's creeks, rivers, and bays.
+When it rains, sewage can overflow into New York City's creeks, rivers and bays, and the Department of Environmental Protection (DEP) issues advisories against touching the water. This project shows how often that has happened at each of the city's 45 waterbodies since 2018.
 
-**[See the advisories](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/)**: pick a waterbody for its status at the last check, its history since 2018, and how it ranks citywide.
-**[See the rainfall map](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/rainfall.html)**: rain at DEP's 14 gauges over any period you choose.
+- **[Advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/)**: status at the last check, history and citywide rank for each waterbody
+- **[Rainfall map](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/rainfall.html)**: rain at DEP's 14 gauges over any period
 
-## Why this exists
+## What it shows
 
-Under the Sewage Pollution Right to Know Act, NYC DEP must tell the public when rainfall pushes sewage into local waterways. In practice, that notice takes two forms: automated alert emails, and a [dashboard](https://nycwaterbodyadvisory.azurewebsites.net/) that shows the current advisories. However, there is no public history, meaning there's no easy way to understand how often a creek is under advisory, how long advisories last, whether things are getting better or worse, or how one waterbody compares to another.
+As of December 2026:
 
-Those questions are answerable. DEP's advisory system is a model: rain falls on a gauge, the gauge reading crosses a waterbody-specific threshold, and a formula computes how long the advisory lasts. This repository recovers all the ingredients of that model from DEP's own public data feeds and uses them to reconstruct the advisory history. This also keeps the record growing automatically.
+| | Time under advisory since 2018 |
+|---|---|
+| Coney Island Creek (highest) | 38% |
+| Upper Newtown Creek | 29% |
+| Western Long Island Sound (lowest) | 0.2% |
 
-Everything here comes from DEP's publicly served data.
+Upper Newtown Creek has about 42 advisories a year, typically lasting about two days. All 45 are ranked on the advisory page and in `analysis/waterbody_summary.csv`.
 
-## What's in the repo
+## Why it exists
 
-**Data (updated automatically):**
-- `data/rain_history/` — hourly rainfall at all 14 DEP treatment-plant rain gauges, January 2018 to present, topped up daily. These are the exact gauges the advisory model uses.
-- `data/advisory_log_*.csv` — DEP's own computed advisories (waterbody, type, remaining duration) at each poll.
-- `data/latest_status.json` — when each current advisory is due to end, from the latest complete poll. The advisory page reads this.
-- `data/model_config/` — the advisory model's parameters (thresholds, coefficients, storm-gap definitions, and each waterbody's rain gauge), with a dated snapshot kept whenever DEP changes them.
+DEP's [dashboard](https://nycwaterbodyadvisory.azurewebsites.net/) shows only current advisories. Past notices survive as free-text messages in the city's [Notify NYC archive](https://data.cityofnewyork.us/Public-Safety/NYCEM-Emergency-Notifications/8vv7-7wx3), which are hard to compare or count. This project rebuilds the history as data.
 
-**Analysis:**
-- `analysis/reconstruct_all.py` — reconstructs the advisory history for all 45 waterbodies, with automated quality control.
-- `analysis/waterbody_summary.csv` — one line per waterbody: advisories per year, hours per year, percent of time under advisory.
-- `analysis/all_waterbody_episodes.csv` — every reconstructed advisory episode since 2018 (13,000+), with start, end, and duration.
-- `analysis/advisory_page.py` and `analysis/rainfall_map.py` — build the two public pages.
-- `analysis/estimate_cso_volume.py` — DEP's CSO overflow volume formula, checked against every volume DEP has served.
+## How it works
 
-**Machinery (GitHub Actions):**
-- *Poll DEP Waterbody Advisories* runs `scraper/scrape.py` to log DEP's live advisories. It is scheduled every 30 minutes, but GitHub delays or skips many scheduled runs: in late 2026 it ran about 3 to 6 times a day. If DEP's list comes back incomplete, which happens just after the top of the hour, the poll waits and tries again.
-- *Refresh analysis* runs daily: it tops up the rainfall archive with `scraper/harvest.py`, rebuilds the reconstruction, and publishes the site.
-- *Publish site* rebuilds the two pages on its own, whenever their code changes or on demand.
-- *Harvest rainfall history* tops up the rainfall archive on demand.
+DEP doesn't test the water before issuing an advisory. It uses rainfall and a formula, and this project applies the same rules to DEP's own hourly gauge records.
 
-## How the advisory model works
+1. **Storm:** rain readings no more than 6 hours apart count as one storm.
+2. **Start:** an advisory begins when the storm's total reaches the waterbody's threshold (0.05 to 2 inches), with more than 0.05 inches in its wettest hour.
+3. **End:** the advisory runs *a × depth^b* hours past the last rain, rounded up. Each waterbody has its own *a* and *b*. At Upper Newtown Creek, 1 inch of rain means about 50 hours.
 
-For each waterbody, DEP's published parameters define three things:
+DEP rounds storm totals to a hundredth of an inch and looks back 7 days.
 
-1. **What counts as a storm.** Rain readings no more than 6 hours apart belong to one storm event.
-2. **What triggers an advisory.** Each waterbody has its own rainfall threshold, ranging from a hair-trigger 0.05 inches (Coney Island Creek, for example) to a full 2 inches (Western Long Island Sound). The advisory starts in the hour the storm's running total reaches it.
-3. **How long it lasts.** Advisory duration follows *a × depth^b* hours after the rain stops, with coefficients specific to each waterbody. Upper Newtown Creek, for example: a 1-inch storm produces about 50 hours of advisory. Durations round up to the next whole hour.
+### Sewer overflow volumes
 
-Three more rules aren't in the published parameters but show up in DEP's output: storm totals are rounded to a hundredth of an inch, a storm needs at least one hour with more than 0.05 inches, and DEP only looks back 7 days.
-
-This reconstruction applies DEP's own rules to DEP's own rainfall record, hour by hour. Replayed against every complete poll of the live system from July 7 to December 27, 2026, across all 45 waterbodies, the remaining advisory hours matched DEP's in all 49,410 comparisons. The check repeats with every daily refresh and raises a warning if the two ever drift apart.
-
-*Changed December 27, 2026:* earlier versions started each advisory at the storm's first raindrop. Advisories now start when the storm crosses the threshold, as they do on DEP's dashboard. This lowered each waterbody's share of time under advisory by 0.6 to 2.8 percentage points.
-
-### Sewer overflow (CSO) volumes
-
-DEP's feed also estimates a combined sewer overflow volume, in million gallons, for 32 of the waterbodies. That formula isn't documented publicly as far as we've found, but it can be recovered from the data:
+DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 
 *volume = a + b·D + c·T + d·D² + e·T² + f·D·T*
 
-*D* is the storm's rainfall so far in inches (rounded to a hundredth), *T* is its duration so far in hours, and *a* to *f* are the six coefficients DEP publishes for each waterbody. Rain readings no more than 4 hours apart belong to one storm. It reproduces all 2,240 volumes logged from July to December 2026. Each waterbody uses a single DEP gauge, the same one its water quality advisory uses.
+*D* is the storm's rainfall in inches, *T* is its duration in hours, and *a* to *f* are DEP's coefficients for each waterbody. Here, rain no more than 4 hours apart is one storm.
 
-## Headline findings (2018–present)
+## How we know it's right
 
-As of December 2026, Upper Newtown Creek is under a water quality advisory about 29% of the time, with roughly 42 episodes a year and a median length of 51 hours. Citywide, the most burdened waterbody is Coney Island Creek (~38% of the time under advisory); the least is Western Long Island Sound (~0.2%). The full, current ranking is on the [advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/) and in `analysis/waterbody_summary.csv`.
+- **Against DEP's live system:** the reconstruction matches every advisory value logged since July 2026, more than 49,000 comparisons. The formula above matches all 2,240 overflow volumes. The advisory check repeats daily.
+- **Against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2025, 486 of 500 reporting days (97%) had a modeled advisory. Of the other 14, two were pipe breaks and 12 had only light rain.
 
-## Data quality
+## Limits
 
-Rain gauges fail, and a dead gauge reads the same as a dry sky. Every gauge here is cross-checked against the other 13: readings of zero during periods when neighboring gauges recorded substantial rain are flagged as gauge outages and **excluded** from the reconstruction rather than counted as dry weather. The largest confirmed outages: North River (~600 days), Newtown Creek (~430 days, including Hurricane Ida), Coney Island (~345 days). Physically incorrect single-hour spikes (up to 45 inches in an hour, with dry neighbors) are removed. All statistics are normalized to each gauge's reliable hours.
+- This is what DEP's current rules *would have declared*, not a record of what was posted at the time and not a measure of water quality.
+- Rain gauges fail, and a dead gauge looks like dry weather. Each gauge is checked against the other 13, and outages are left blank. The longest were at North River, Newtown Creek and Coney Island, mostly in 2020 to 2023.
+- Advisories only cover rain. Pipe breaks and other dry-weather spills don't appear.
 
-## Caveats
+## What's here
 
-This reconstructs what DEP's model *would have declared* and is not an independent measurement of water quality. The published history and pages cover water quality (WQ) advisories only.
+| Path | Contents |
+|---|---|
+| `analysis/all_waterbody_episodes.csv` | Every advisory since 2018: start, end, hours |
+| `analysis/waterbody_summary.csv` | One line per waterbody |
+| `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
+| `data/advisory_log_*.csv` | DEP's live advisories, logged since July 2026 |
+| `data/model_config/` | DEP's thresholds, coefficients and gauge for each waterbody |
+| `sprtk/` | State sewage discharge reports, cleaned |
 
-## SPRTK Discharge Reports — Cross-Validation & Data Quality Notes
+GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top.
 
-NYSDEC SPRTK sewage discharge reports (`SPRTK_Data.xlsx`), cleaned via `sprtk/clean_sprtk.py`. Coverage: Jan 2021 – Nov 2025. Despite DEC's "through current" labeling there are no 2026 records as of the July 2026 download and the "December 2025" tab contains November data. 
+## References
 
-### Cross-validation vs. reconstructed advisory model (2021–2025) 
-*These figures were computed in July 2026, before advisory start times moved from the first raindrop to the threshold crossing. They have not been recomputed.*
+**The advisory system**
+- [DEP: Waterbody Advisories](https://www.nyc.gov/site/dep/water/waterbody-advisories.page). DEP's own overview: based on 10 years of hourly modeled bacteria data and rainfall from its 14 gauges. Questions go to ltcp@dep.nyc.gov.
+- [DEP: live advisory dashboard](https://nycwaterbodyadvisory.azurewebsites.net/). The source of the live advisories, thresholds, coefficients and gauge readings used here.
+- [NYC Open Data: Notify NYC messages](https://data.cityofnewyork.us/Public-Safety/NYCEM-Emergency-Notifications/8vv7-7wx3). Advisory notices as they were sent, 2012 to September 2025. Some name the gauge and rainfall behind each advisory.
 
-- 98% of DEP's 523 citywide wet-weather CSO filings coincide with modeled advisory activity, 80% match a new advisory onset within ±24h, and most of the rest were filed while advisories were already ongoing (multi-day storms generate daily update filings).
-- Citywide advisories do not seem to be triggered by localized rainfall. Modeled advisories touching 10+ waterbodies have a matching CSO filing 90% of the time; 1–2  waterbody clusters only 61%.
-- Only 12 filings in five years had zero modeled advisories active. One is a Nov 2023 force-main break during dry-weathe, and the remaining 11 "rain condition" filings (2023–2025) may be due to rain gauge failures or changes to rainfall thresholds. These are not yet reconciled against gauge QC flags.
+**DEP reports**
+- [2021 CSO Best Management Practices annual report](https://www.nyc.gov/assets/dep/downloads/pdf/water/stormwater/spdes-bmp-cso-annual-report-2021.pdf) (PDF). Introduces the updated advisory system. Rainfall data and the 4-hour storm gap are on pages 96 to 98, and how DEP models overflow volumes on pages 99 to 107.
+- [InfoWorks Citywide Recalibration Report, 2012](https://www.nyc.gov/assets/dep/downloads/pdf/water/nyc-waterways/citywide-ltcp/infoworks-citywide-recalibration-report.pdf) (PDF). The sewer models behind DEP's overflow estimates.
+- [Flushing Creek plan: public response summary, 2017](https://www.nyc.gov/assets/dep/downloads/pdf/water/nyc-waterways/flushing-creek/flushing-creek-ltcp-public-response.pdf) (PDF). Why DEP plans around JFK Airport's 2008 rainfall (pages 3 and 4).
 
-### Known anomalies & QC caveats
-- **Timestamp precision**: most filing timestamps are date-only  (midnight). Matching resolution is ±24h; hour-level agreement cannot be  claimed from this dataset.
-- **2023 filing spike**: 142 citywide CSO filings vs. ~90 in other years,  against only 80 model onsets. Likely a DEP filing-practice change (more per-storm updates), not a model discrepancy.
-  - **Source data is not QC'd by DEC**: durations are free text (~95%  parseable), volumes mix total gallons and gallons/minute, and the  reason field contains duplication artifacts (e.g. "Pipe Break,Pipe  Break").
-  - **Heavy duplication in the raw file**: 50,669 raw rows → 24,851 unique  records after removing blank padding (~12k rows in the Nov/Dec 2021  cumulative tabs) and cross-tab repeats.
-  - **Dry weather discharges**: NYC facility-level discharge events (blockages, pipe breaks, power outages) are invisible to the rainfall-driven DEP advisory dashboard.
- 
-## Not affiliated with DEP or DEC
+**State records**
+- [DEC: Sewage Pollution Right to Know](https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know). Statewide discharge reports, including the spreadsheet cleaned in `sprtk/`.
+- DEC overflow fact sheets, with yearly volumes for comparison: [Newtown Creek](https://dec.ny.gov/sites/default/files/2026-05/newtoncreek_cso_factsheet.pdf), [Flushing Creek](https://dec.ny.gov/sites/default/files/2025-10/flushingcreek_cso_fs.pdf), [Bronx River](https://dec.ny.gov/sites/default/files/2025-10/bronxriver_cso_fs.pdf) (PDFs).
 
-This is an independent, personal project built entirely from DEP and DEC public data feeds. It exists because the public record it assembles should be easy to see. Corrections and issues welcome.
+DEP's previous advisory system (2019 to 2026) is described in [`analysis/README.md`](analysis/README.md).
+
+This is an independent, personal project built from public data. It isn't affiliated with DEP or the state. Corrections are welcome.

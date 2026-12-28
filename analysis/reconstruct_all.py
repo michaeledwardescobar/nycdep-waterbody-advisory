@@ -25,10 +25,6 @@ Creek method:
   TOL absorbs 32-bit float noise (0.04 can arrive as 0.0400000028).
   Percentages use each gauge's reliable hours only.
 
-  Changed Dec 27, 2026: history used to start each advisory at the first
-  raindrop and look back without limit, which overstated time under advisory
-  by up to about 3 percentage points.
-
 Usage:  python analysis/reconstruct_all.py
 Writes: analysis/waterbody_summary.csv, analysis/all_waterbody_episodes.csv
 """
