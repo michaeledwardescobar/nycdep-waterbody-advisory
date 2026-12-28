@@ -4,11 +4,11 @@ Coney Island Creek,CI,0.05,42.5,3393,38.7,71
 "Bronx River, Lower",HP,0.05,50.7,2921,33.3,50
 Flushing Creek,TI,0.05,47.5,2804,32.0,48
 "Newtown Creek, Upper",NC,0.23,41.1,2402,27.4,49
-"Fresh Kills, Upper",PR,0.15,48.2,2094,23.9,34
+"Fresh Kills, Upper",PR,0.15,48.2,2095,23.9,34
 Alley Creek,TI,0.05,53.4,2013,23.0,31
 Bergen Basin,JA,0.05,54.4,1887,21.5,28
 Thurston Basin,JA,0.05,55.7,1790,20.4,24
-Fresh Creek,26,0.05,55.5,1751,20.0,26
+Fresh Creek,26,0.05,55.5,1750,20.0,26
 Flushing Bay,BB,0.19,46.0,1716,19.6,31
 "Newtown Creek, Lower",NC,0.3,39.3,1560,17.8,31
 "Arthur Kill, Upper",OB,0.1,58.7,1474,16.8,20
@@ -17,8 +17,8 @@ Westchester Creek,HP,0.19,50.1,1351,15.4,19
 "Fresh Kills, Lower",PR,0.16,53.6,1330,15.2,17
 "Gowanus Canal, Outer",RH,0.46,31.7,1323,15.1,34
 Hendrix Creek,26,0.09,57.3,1315,15.0,17
-"Gowanus Canal, Inner",RH,0.23,48.3,1065,12.2,16
-Erie Basin,RH,0.27,45.8,987,11.3,15
+"Gowanus Canal, Inner",RH,0.23,48.3,1065,12.1,16
+Erie Basin,RH,0.27,45.8,986,11.3,15
 Harlem River,WI,0.5,30.2,861,9.8,24
 Sheepshead Bay,CI,0.18,50.1,842,9.6,13
 Newark Bay,PR,0.39,35.4,835,9.5,16
