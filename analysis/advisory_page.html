@@ -38,6 +38,12 @@
   .status p{margin:4px 0 0}
   .status .hint{margin-top:6px}
 
+  .seg{display:flex;border:1px solid #81929a;border-radius:4px;overflow:hidden}
+  .seg button{flex:1;border:0;background:var(--panel);color:var(--ink);font:15px/1.3 var(--sans);padding:11px 8px;cursor:pointer}
+  .seg button+button{border-left:1px solid #81929a}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+  .seg button:focus-visible{outline-offset:-4px}
+
   .facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin:0}
   .facts dt{color:var(--soft);font-size:14px;line-height:1.35}
   .facts dd{margin:0;font-size:24px;font-weight:600;line-height:1.25}
@@ -106,6 +112,15 @@
   </section>
 
   <section>
+    <h2 id="ruleh">History under which rules?</h2>
+    <div class="seg" role="group" aria-labelledby="ruleh" style="margin:8px 0 10px">
+      <button type="button" id="mthen">DEP's rules at the time</button>
+      <button type="button" id="mnow">Today's rules</button>
+    </div>
+    <p class="hint" id="rulehint" aria-live="polite" style="margin:0"></p>
+  </section>
+
+  <section>
     <h2 id="factsh"></h2>
     <p class="hint" id="factshint"></p>
     <dl class="facts" id="facts"></dl>
@@ -156,13 +171,14 @@
         apart, so look at <a href="https://nycwaterbodyadvisory.azurewebsites.net/">DEP's dashboard</a>
         before you go in the water.</li>
       <li><strong>The history is a reconstruction.</strong> DEP's dashboard doesn't show past advisories. This
-        applies DEP's current rules to its own rain gauge records since 2018. DEP changed its rules on
-        June 26, 2026, so what it posted before then often differs.</li>
+        applies DEP's rules to its own rain gauge records. Today's rules match everything DEP has posted since
+        July 2026. The older ones were worked out from public notices sent from May 2019 to September 2025. They
+        agree on whether a waterbody was listed 95% of the time, and on the end time within an hour 86% of the time.</li>
       <li><strong>Overflow volumes are estimates.</strong> They come from a formula, not from measurements.</li>
       <li><strong>Times in the history can run an hour later than DEP's.</strong> DEP labels each hour by its
         start; the history counts from when the hour finishes.</li>
-      <li>When a rain gauge was out, Bowery Bay's gauge stands in for Newtown Creek's and Tallman Island's, as DEP did.
-        Other outages are left out, not counted as dry.</li>
+      <li>When a rain gauge was out, Bowery Bay's gauge stands in for Newtown Creek's and Tallman Island's, as DEP did,
+        and Wards Island's for North River's in 2020, which is a guess. Other outages are left out, not counted as dry.</li>
     </ul>
   </section>
 
@@ -186,8 +202,11 @@ const fmtNY = d => d.toLocaleString("en-US", { timeZone: "America/New_York", wee
 const span = h => h < 48 ? h + (h === 1 ? " hour" : " hours") : (Math.round(h / 24 * 10) / 10) + " days";
 const ago = ms => { const m = Math.max(0, Math.round(ms / 6e4)); if (m < 60) return m + " min ago"; const h = Math.round(m / 60); return h < 48 ? h + (h === 1 ? " hour ago" : " hours ago") : Math.round(h / 24) + " days ago"; };
 const BY = Object.fromEntries(DATA.bodies.map(b => [slug(b.n), b]));
+const RANKED = DATA.bodies.filter(b => b.then.ep).length;
 const lastDay = Math.floor((DATA.endHour - 1) / 24);
-let status = DATA.status, cur, calYear = null;
+let status = DATA.status, base, cur, old, mode = "then", calYear = null;
+// base is the waterbody; cur is what's shown: base itself (today's rules) or base with its older history.
+const view = b => mode === "then" && b.then.ep ? { ...b, ...b.then, old: true } : b;
 
 /* ---- status ---- */
 // DEP names the end hour by its start, so an advisory is treated as running until that hour is over.
@@ -212,12 +231,25 @@ function drawStatus() {
   p.append(a); box.append(p);
 }
 
+/* ---- which rules ---- */
+function drawRules() {
+  $("mthen").setAttribute("aria-pressed", mode === "then"); $("mnow").setAttribute("aria-pressed", mode === "now");
+  const [n, of] = base.then.seen;
+  $("rulehint").textContent = mode === "now" ? "Today's rules applied to every year since 2018, so years can be compared fairly."
+    : old ? "Closest to what DEP posted. Older rules through September 10, 2025, then today's. DEP switched between that date and June 26, 2026."
+    : "DEP's older notices list " + base.n + " in " + n + " of the " + of + " we could check, too few to work out its older rule. Showing today's rules instead.";
+}
+function setMode(m) { mode = m; if (m === "then" && calYear === 2018) calYear = null; choose(slug(base.n), true); }
+$("mthen").onclick = () => setMode("then"); $("mnow").onclick = () => setMode("now");
+
 /* ---- facts ---- */
 function drawFacts() {
-  $("factsh").textContent = cur.n + " since 2018";
-  $("factshint").textContent = "An advisory starts once a storm reaches " + cur.thr + " inches of rain at DEP's " + DATA.gauges[cur.g] + " gauge, with more than 0.05 inches in its wettest hour.";
+  $("factsh").textContent = cur.n + " since " + (old ? "May 2019" : "2018");
+  const gauge = g => "DEP's " + DATA.gauges[g] + " gauge", inch = t => t + " inches";
+  if (old) $("factshint").textContent = "Under the older rules, an advisory started once a storm reached about " + inch(cur.thr0) + " of rain at " + gauge(cur.g0) + ". Today it takes " + inch(cur.thr) + (cur.g0 === cur.g ? "." : " at " + gauge(cur.g) + ".");
+  else $("factshint").textContent = "An advisory starts once a storm reaches " + cur.thr + " inches of rain at DEP's " + DATA.gauges[cur.g] + " gauge, with more than 0.05 inches in its wettest hour.";
   const f = $("facts"); f.textContent = "";
-  for (const [k, v, s] of [["Time under advisory", cur.pct + "%"], ["Citywide rank", "#" + cur.rank, " of 45"],
+  for (const [k, v, s] of [["Time under advisory", cur.pct + "%"], ["Citywide rank", "#" + cur.rank, " of " + (old ? RANKED : 45)],
                            ["Advisories a year", String(cur.per)], ["Typical length", span(cur.med)]]) {
     const d = el("div"), dd = el("dd", "", v); if (s) dd.append(el("small", "", s));
     d.append(el("dt", "", k), dd); f.append(d);
@@ -228,6 +260,7 @@ function drawFacts() {
 function drawBars() {
   const max = Math.max(...cur.yr.filter(v => v != null), 1), box = $("bars"); box.textContent = "";
   DATA.years.forEach((y, i) => {
+    if (old && y < 2019) return;
     const v = cur.yr[i], b = el("button"); b.type = "button";
     b.setAttribute("aria-pressed", calYear === y);
     b.setAttribute("aria-label", y + ": " + (v == null ? "not enough gauge data" : v + "% of the time under advisory") + ". Show day by day.");
@@ -243,14 +276,14 @@ function drawBars() {
 function drawCso() {
   const box = $("cso"); box.textContent = "";
   if (!cur.cso.length) { $("csohint").textContent = "DEP doesn't publish an overflow formula for this waterbody."; $("csonote").textContent = ""; return; }
-  $("csohint").textContent = "Million gallons, from DEP's current formula and each storm's rain and length.";
+  $("csohint").textContent = "Million gallons, from DEP's " + (old ? "formula at the time" : "current formula") + " and each storm's rain and length.";
   const max = Math.max(...cur.cso.map(r => r[1]), 1), end = wall(DATA.endHour); let part = false;
   for (const [y, v, pct] of cur.cso) {
     const p = pct < 95; part = part || p;
     const t = el("span", "t" + (p ? " part" : "")), i = el("i"); i.style.width = v / max * 100 + "%"; t.append(i);
     box.append(el("span", "", y), t, el("span", "n", v.toLocaleString("en-US") + (p ? " *" : "")));
   }
-  $("csonote").textContent = (part ? "* Undercount: the rain gauge was out for part of the year. " : "") + end.getUTCFullYear() + " runs through " + fmtW(end, { month: "long", day: "numeric" }) + ".";
+  $("csonote").textContent = (old ? "2019 starts on May 3. Volumes before June 26, 2026 use DEP's older numbers, which we couldn't check against its output. " : "") + (part ? "* Undercount: the rain gauge was out for part of the year. " : "") + end.getUTCFullYear() + " runs through " + fmtW(end, { month: "long", day: "numeric" }) + ".";
 }
 
 /* ---- calendar: one row per month, one column per day ---- */
@@ -262,7 +295,9 @@ function hoursByDay() {
   return m;
 }
 function drawCal() {
-  const NS = "http://www.w3.org/2000/svg", svg = $("cal"), hrs = hoursByDay(), gaps = DATA.out[cur.g] || [];
+  const NS = "http://www.w3.org/2000/svg", svg = $("cal"), hrs = hoursByDay();
+  const gaugeOn = day => old && day < DATA.changed ? cur.g0 : cur.g;
+  const within = (list, day) => (list || []).some(([a, b]) => day >= a && day <= b);
   const last = wall(lastDay * 24), months = [];
   for (let i = 0; i < 12; i++) months.push(calYear ? new Date(Date.UTC(calYear, i, 1)) : new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - 11 + i, 1)));
   const c = 10, g = 1.4, L = 27, T = 11, W = L + 31 * (c + g), Ht = T + 12 * (c + g + 2);
@@ -280,7 +315,8 @@ function drawCal() {
       const t = Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth(), d);
       if (new Date(t).getUTCMonth() !== m0.getUTCMonth()) break;
       const day = Math.round((t - EPOCH) / D); if (day > lastDay) break;
-      const h = hrs.get(day) || 0, out = gaps.some(([a, b]) => day >= a && day <= b);
+      if (old && day < DATA.thenFrom) continue;
+      const h = hrs.get(day) || 0, out = within(DATA.out[gaugeOn(day)], day);
       if (h) days++; if (out && !h) any = true;
       const cell = mk("rect", { x: L + (d - 1) * (c + g), y, width: c, height: c, rx: 1.5,
         fill: h >= 24 ? "#a83f1b" : h >= 12 ? "#d9805b" : h ? "#efb9a2" : out ? "url(#hatch)" : "#e6ebeb" });
@@ -289,9 +325,10 @@ function drawCal() {
     }
   });
   $("keyout").hidden = !any;
-  const si = DATA.standIn[cur.g], first = Math.round((months[0] - EPOCH) / D), end = first + 366;
-  $("standin").textContent = si && si.days.some(([a, b]) => b >= first && a < end)
-    ? "For part of this period DEP's " + DATA.gauges[cur.g] + " gauge was out. " + DATA.gauges[si.by] + "'s gauge stands in, as it did in DEP's own notices." : "";
+  const first = Math.round((months[0] - EPOCH) / D), g0 = gaugeOn(first), si = DATA.standIn[g0];
+  $("standin").textContent = si && si.days.some(([a, b]) => b >= first && a < first + 366)
+    ? "For part of this period DEP's " + DATA.gauges[g0] + " gauge was out. " + DATA.gauges[si.by] + "'s gauge stands in, " +
+      (si.named ? "as it did in DEP's own notices." : "our best guess: DEP said it used the next closest gauge but not which one.") : "";
   svg.setAttribute("aria-label", cur.n + ": " + days + " days with an advisory, " + (calYear || "last 12 months"));
   $("readout").textContent = days + " days had an advisory. Tap a day for details.";
 }
@@ -313,23 +350,25 @@ function drawRecent() {
 /* ---- ranking ---- */
 function drawRank() {
   const on = DATA.bodies.filter(b => state(b).k === "on").length, known = !["none", "stale"].includes(state(cur).k);
-  $("rankhint").textContent = "By share of time under advisory since 2018. " + (known ? (on ? on + (on === 1 ? " is" : " are") + " under advisory as of our last check." : "None were under advisory at our last check.") : "");
-  const ol = $("rank"), max = DATA.bodies[0].pct; ol.textContent = "";
-  for (const b of DATA.bodies) {
-    const li = el("li"), x = el("button"); x.type = "button"; if (b === cur) x.setAttribute("aria-current", "true");
+  const list = mode === "now" ? DATA.bodies : [...DATA.bodies].map(b => view(b)).sort((a, b) => (a.old ? a.rank : 99) - (b.old ? b.rank : 99) || a.n.localeCompare(b.n));
+  $("rankhint").textContent = (mode === "now" ? "By share of time under advisory since 2018, under today's rules. " : "By share of time under advisory since May 2019, under DEP's rules at the time. DEP's notices rarely or never listed the last " + (45 - RANKED) + ". ") + (known ? (on ? on + (on === 1 ? " is" : " are") + " under advisory as of our last check." : "None were under advisory at our last check.") : "");
+  const ol = $("rank"), max = list[0].pct; ol.textContent = "";
+  for (const b of list) {
+    const rare = mode === "then" && !b.old;
+    const li = el("li"), x = el("button"); x.type = "button"; if (b.n === cur.n) x.setAttribute("aria-current", "true");
     const n = el("span", "", b.n); if (state(b).k === "on") n.append(" ", el("span", "on", "⚠ now"));
-    const t = el("span", "t"), i = el("i"); i.style.width = b.pct / max * 100 + "%"; t.append(i);
-    x.append(el("span", "no", b.rank), n, el("span", "p", b.pct + "%"), t);
+    const t = el("span", "t"), i = el("i"); if (!rare) { i.style.width = b.pct / max * 100 + "%"; t.append(i); }
+    x.append(el("span", "no", rare ? "" : b.rank), n, el("span", "p", rare ? "rare" : b.pct + "%"), t);
     x.onclick = () => { choose(slug(b.n)); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
     li.append(x); ol.append(li);
   }
 }
 
 function choose(id, keepUrl) {
-  cur = BY[id]; $("pick").value = id;
+  base = BY[id]; cur = view(base); old = !!cur.old; $("pick").value = id;
   if (!keepUrl) history.replaceState(null, "", "#" + id);
   try { localStorage.setItem("waterbody", id); } catch (e) {}
-  drawStatus(); drawFacts(); drawBars(); drawCal(); drawCso(); drawRecent(); drawRank();
+  drawStatus(); drawRules(); drawFacts(); drawBars(); drawCal(); drawCso(); drawRecent(); drawRank();
 }
 for (const b of [...DATA.bodies].sort((a, b) => a.n.localeCompare(b.n))) { const o = el("option", "", b.n); o.value = slug(b.n); $("pick").append(o); }
 $("pick").onchange = e => choose(e.target.value);
