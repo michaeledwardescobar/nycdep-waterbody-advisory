@@ -65,6 +65,25 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
   - One was rain that began at 10 PM and triggered advisories the next day.
   - Five had only gentle rain, 0.05 to 0.2 inches, too little to trigger an advisory. DEP sent no public notice around those days, but it doesn't send one for every advisory.
 
+## What the unflagged outages hid
+
+This is a separate estimate. It isn't part of the history, the yearly totals or the website.
+
+Several times since 2021 a gauge read almost nothing for weeks while the others caught inches of rain, and DEP's notices kept showing about zero. `analysis/missed/estimate_missed.py` gives each affected waterbody a working gauge for those weeks and applies the rules DEP was using then.
+
+| Waterbody | Gauge out | Estimated advisories | Hours (likely range) |
+|---|---|---|---|
+| Coney Island Creek | Coney Island, Apr 2021 to Mar 2022 | 47 | 2,334 (2,199 to 2,629) |
+| Paerdegat Basin | Coney Island, Apr 2021 to Mar 2022 | 57 | 1,446 (1,386 to 1,562) |
+| Hudson River (Manhattan) | North River, May 2021 to Jan 2022 | 9 | 159 (54 to 271) |
+
+`missed_summary.csv` has every waterbody and outage, with overflow volumes.
+
+- **Stand-in gauges:** the one DEP used for that waterbody at other times, or else the closest.
+- **Range:** the same swap was tried on every stretch of equal length when the real gauge worked. The range covers the middle 80% of the errors.
+- **Check:** DEP sent a notice on 52 mornings when Coney Island Creek should have been listed. It was listed on none of them.
+- **Volumes** use DEP's older coefficients, which are unchecked. Rare storms such as Ida make up much of the total.
+
 ## Limits
 
 - **Older overflow volumes are unchecked.** They use the coefficients in DEP's old settings table, but DEP never published volumes to compare them with.
@@ -83,6 +102,7 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 | `analysis/cso_storms.csv` | Estimated overflow for every storm since 2018, in million gallons |
 | `analysis/cso_volume_by_year.csv` | Yearly overflow, with the share of the year that has rain data |
 | `analysis/rules_2019_2025_check.csv` | Every notice listing next to what the older rules give |
+| `analysis/missed/` | Separate estimates for the gauge outages DEP didn't flag |
 | `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
 | `data/advisory_log_*.csv` | DEP's live advisories, logged since July 2026 |
 | `data/model_config/` | DEP's thresholds, coefficients and gauge for each waterbody, today and for 2019 to 2025 |
