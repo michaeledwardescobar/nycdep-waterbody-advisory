@@ -23,7 +23,7 @@ rules DEP was using then (see recover_2019_rules.py and cso_volume_history.py).
 
 Waterbodies DEP never listed under the older rules get an overflow volume, if DEP
 has a formula for them, but no advisories. Overflow volumes use the older
-coefficients (volume_then_mg), which have never been checked against DEP's output;
+coefficients (volume_then_mg), which can only be checked against DEP's yearly reports (see ../outfalls/);
 today's coefficients (volume_today_mg) are given beside them.
 
 Usage:  python analysis/missed/estimate_missed.py     (run by hand; past dates only)
