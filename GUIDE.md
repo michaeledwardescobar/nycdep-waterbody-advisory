@@ -1,0 +1,125 @@
+# Guide: what is measured, what is calculated, what is unknown
+
+## The short version
+
+**Only the rain is measured.** Advisories and overflow volumes are both calculated from rain. Nothing here is a flow meter reading or a water sample.
+
+```
+14 DEP rain gauges ──► advisory formula ──► advisory start and end times
+ (one per plant)   └─► overflow formula ──► gallons per storm
+
+weather radar ───────► DEP's sewer model ─► gallons and overflows per outfall, per year
+```
+
+DEP runs both rows. The top row is quick and runs live on its website. The bottom row is a full hydraulic model (InfoWorks) of the sewers, run once a year for its report to the state. They use different rain and different math, so comparing them is a real cross-check.
+
+## What DEP reports, and what this project has confirmed
+
+| | Where DEP gives it | Does this project reproduce it? |
+|---|---|---|
+| **Hourly rain** | Live website, back to 2018 | Used as is. Some of it is wrong (see below) |
+| **Advisories today** | Live website | **Yes, exactly.** Every value since July 2026 |
+| **Advisories, Sept 2020 to 2025** | Notify NYC messages | **Yes, nearly.** 98 of 100 end times match to the hour |
+| **Advisories, May 2019 to Aug 2020** | Notify NYC messages | **Mostly.** 81 of 100 match |
+| **Overflow per storm today** | Live website | **Yes, exactly.** All 2,240 values from July to December 2026 |
+| **Overflow per year, 2020 to 2025** | Annual reports to the state | **Citywide, yes:** within 11% every year. **For one waterbody, roughly** |
+| **Overflow per storm before July 2026** | Not published | Can't be checked |
+| **Overflow in 2023** | No report found | Can't be checked |
+| **Actual gallons spilled, or bacteria in the water** | Not measured at most outfalls | Unknown to everyone |
+
+"Reproduces" means this project gets DEP's answer. It doesn't mean DEP's answer is what happened in the water.
+
+## Rain really does differ across the city
+
+Two gauges that disagree aren't a problem in themselves. This is how much the 13 consistent gauges normally differ in a storm of half an inch or more:
+
+| Distance apart | Typical gap, October to May | Typical gap, June to September | Summer storms where one got at least double |
+|---|---|---|---|
+| Under 3 miles | 14% | 22% | 1 in 8 |
+| 3 to 6 miles | 17% | 31% | 1 in 5 |
+| 6 to 10 miles | 20% | 38% | 1 in 3 |
+| Over 10 miles | 24% | 47% | 1 in 2 |
+
+Winter storms are broad. Summer cloudbursts are small and move fast. On July 18, 2022, Hunts Point caught 2.19 inches and Bowery Bay, 1.4 miles away, caught 0.35. Two other gauges to the west caught 1.31 and 2.40, so the cloudburst was real.
+
+This matters for overflow too. The outfalls on a waterbody are typically 1 to 5 miles from the gauge that represents them, so the gauge can miss a storm that hit the drainage area, or catch one that didn't.
+
+## Telling a cloudburst from a bad reading
+
+A gauge is never judged against the citywide average. `analysis/rain_check.py` uses three physical tests instead.
+
+### 1. Was the same rain counted twice?
+
+![Newtown Creek logs 4.08 inches at 2 AM, after the storm ended](analysis/figures/recount.png)
+
+Each gauge keeps a running total. Now and then the total itself is logged again as one hour of new rain, usually at 1 or 2 AM. It is either the whole total or exactly 72.25% of it. In the picture, 4.08 is 72.25% of the 5.65 inches already counted.
+
+Weather can't produce an exact fraction like that, so no comparison with other gauges is needed. This is the most common fault: 196 of the 216 false hours. The likely cause is a counter reset being read as rain, but only DEP could confirm that.
+
+### 2. Could a storm have done this?
+
+A storm cell moves at 10 to 30 mph, so one that drops an inch on a gauge should leave a trace nearby. A burst is called false only if all of these are true:
+
+- at least 0.8 inches in a single hour
+- almost nothing at the same gauge in the hours before and after
+- no rain at any of its four nearest gauges in those three hours
+
+If any of the four caught rain, the reading stays. Twenty hours fail this test. On April 21 and 23, 2022, Coney Island logged 2.51, 2.46 and 2.45 inches in three separate hours, with nothing in between and nothing at its neighbors. On May 12, 2020, a dry day, Port Richmond logged 1.63 inches at 9 AM, Oakwood Beach 2.12 at noon and Coney Island 1.50 at 2 PM. That looks like someone testing gauges.
+
+### 3. Does the gauge agree with its neighbors in the long run?
+
+![Double-mass curves for three gauges](analysis/figures/double_mass.png)
+
+This is a double-mass curve, the standard hydrology check. It plots a gauge's accumulated rain against its three nearest gauges. Local storms make the line wobble. Only a change at the gauge changes its slope.
+
+- **Port Richmond** has read about twice its neighbors since July 2024, in 9 of 10 storms. From 2020 to mid-2024 it read between 0.8 and 1.1 times them, so its location isn't the reason. DEP's report supports this: for Kill Van Kull it gives 123 MG in 2025. Today's formula gives 367 with the gauge as it reads, and 107 with its rain divided by 1.9.
+- **Rockaway** has read about 1.65 times its neighbors in 2026.
+
+Port Richmond's gauge sets the live advisories for Kill Van Kull, Newark Bay and both parts of Fresh Kills. With its rain divided by 1.9, Kill Van Kull would have been under advisory about 13% of the time from June 26 to December 29, 2026, instead of 25%. Rockaway's gauge is used only for Gerritsen Creek.
+
+**DEP knows its gauges have problems.** Its 2021 report says it switched the yearly model to radar partly because the plant gauges "frequently suffer from outages and other reporting issues."
+
+## How overflow volumes compare
+
+![This project's volumes against DEP's](analysis/figures/dep_vs_project.png)
+
+| Year | DEP's report, MG | This project, MG | Difference |
+|---|---|---|---|
+| 2020 (part of the city) | 9,026 | 9,506 | +5% |
+| 2021 | 25,359 | 26,494 | +4% |
+| 2022 | 15,488 | 13,809 | −11% |
+| 2024 | 20,039 | 21,571 | +8% |
+| 2025 | 12,289 | 12,693 | +3% |
+
+These use DEP's formula from that time, with the false rain removed and the long gauge outages filled in.
+
+- **Use the citywide total with confidence.** Highs and lows cancel out.
+- **Treat one waterbody in one year as a rough figure.** It is typically off by about a third. In about 1 case in 6 it is more than double DEP's figure or less than half.
+- **Some waterbodies are always off in the same direction,** which points to the formula, not the weather. Bronx River is 2.7 times DEP's figure and Harlem River 1.6 times. Hudson River and Thurston Basin are about 0.6. Spring Creek gives zero, though DEP reports 700 MG over the five years. Eastchester Bay is far too high, but tiny.
+- **Distance to the gauge doesn't explain which ones are off.** Bronx River is only 1.7 miles from its gauge, and Hutchinson River is 6.7 miles from the same one and agrees well.
+
+`analysis/outfalls/dep_vs_project.csv` has every waterbody and year.
+
+## Where and how often it overflows
+
+![Map of outfalls by volume and frequency](analysis/figures/outfall_map.png)
+
+`analysis/outfalls/outfalls.csv` lists all 415 outfalls with location, receiving water, and DEP's modeled overflows and gallons for each year. About 340 overflowed in 2025, typically 16 times each.
+
+How often and how much are different questions. Paerdegat Basin overflows about 8 times a year but spills about 450 MG, because its storage tank holds small storms and lets go only in big ones. Advisories are different again, since they depend on how long bacteria linger. In 2025 Fresh Creek had 60 advisories and 11 overflows.
+
+## Which number to use
+
+| Question | Use |
+|---|---|
+| What did DEP post? | `all_waterbody_episodes_at_the_time.csv`. It keeps the false rain, because DEP's advisories used it |
+| How do years compare under one rule? | `all_waterbody_episodes.csv` |
+| How much overflowed in a year? | DEP's report, in `outfalls.csv`. It covers each outfall and uses better rain |
+| How much in 2018, 2019, 2023 or 2026, or in one storm? | `cso_volume_by_year.csv` (the `no_false_rain` columns) or `cso_storms.csv` (readings as they are) |
+
+## What is still unknown
+
+- **When DEP changed its advisory formula.** Some time between September 10, 2025 and June 26, 2026.
+- **Whether the older per-storm volumes match DEP's.** Only yearly totals can be compared.
+- **Short outages.** In 41 storms since 2018 a gauge recorded nothing while its three nearest gauges each caught half an inch or more. Most are probably outages. They are listed in `analysis/silent_storms.csv` and not filled in.
+- **What DEP's own model gets wrong.** It is calibrated to flow monitoring at selected places, not metered at every outfall.

@@ -8,18 +8,26 @@ total rain, its length in hours, at the waterbody's DEP gauge. Two versions:
   volume_mg       today's coefficients for every year. The formula has been
                   checked against DEP's own output from July 2026 onward.
   volume_then_mg  the coefficients and gauges in DEP's old settings table, dated
-                  April 2019 and in use until June 26, 2026; today's after that. DEP never published volumes from the old system,
-                  so using the same equation is an assumption. Blank before
-                  May 3, 2019.
+                  April 2019 and in use until June 26, 2026; today's after
+                  that. Blank before May 3, 2019. DEP never published volumes
+                  per storm from the old system; analysis/outfalls/ compares
+                  the yearly totals with its annual reports.
 
-Read both as what DEP's formula gives, not as measured overflow.
+Each comes a second time with the false rain in false_rain.csv taken out first
+(see rain_check.py): volume_no_false_rain_mg and volume_then_no_false_rain_mg.
+The first pair shows what DEP's formula gives with DEP's readings as they are. The
+second is the better estimate of what overflowed. Port Richmond has read about
+twice its neighbors since July 2024 and is NOT corrected in either.
+
+Read them all as what DEP's formula gives, not as measured overflow.
 
 Broken gauges: see STAND_IN in reconstruct_all.py for the ones another gauge
 fills. Other outages are left out, so those years are undercounts: see
 gauge_pct (today's gauge) and gauge_then_pct.
 
 Usage:  python analysis/cso_volume_history.py      (after reconstruct_all.py)
-Writes: analysis/cso_storms.csv          one row per storm with a volume (today's formula)
+Writes: analysis/cso_storms.csv          one row per storm with a volume (today's
+                                         formula, DEP's readings as they are)
         analysis/cso_volume_by_year.csv  volume_mg = million gallons,
                                          gauge_pct = share of the year with rain data
 """
@@ -31,6 +39,7 @@ import pandas as pd
 import estimate_cso_volume as cso
 from reconstruct_all import (EPOCH, HOUR, RULES_FROM, STAND_IN, load_clean,
                              load_old_rules, to_hours)
+from rain_check import load_without_false_rain
 
 OUT = Path(__file__).resolve().parent
 NEW_SYSTEM = pd.Timestamp("2026-06-26")
@@ -65,35 +74,52 @@ def volumes(by_gauge, gauge, coefficients):
     return s[s.volume_mg > 0]
 
 
+def both_versions(panel, filled, rules, old, old_gauge):
+    """Every storm's volume at each waterbody: today's formula, and DEP's at the time."""
+    by_gauge = {g: storms(panel[g], filled[g]) for g in panel.columns}
+    for r in rules.itertuples():
+        now = volumes(by_gauge, r.gauge, r[3:9]).assign(waterbody=r.waterbody)
+        then = volumes(by_gauge, old_gauge[r.waterbody],
+                       [old.loc[r.waterbody, f"{k}_2019"] for k in "ABCDEF"])
+        then = pd.concat([then[(then.start >= RULES_FROM) & (then.start < NEW_SYSTEM)],
+                          now[now.start >= NEW_SYSTEM]])
+        yield r, now, then
+
+
+def yearly(s):
+    return s.groupby(s.start.dt.year).volume_mg.sum()
+
+
 def main():
     panel, filled = load_clean()
-    by_gauge = {g: storms(panel[g], filled[g]) for g in panel.columns}
     good = panel.notna()
     share = (100 * good.groupby(good.index.year).mean()).round()
     since = good[RULES_FROM:]
     share_then = (100 * since.groupby(since.index.year).mean()).round()
     old = pd.read_csv(OUT / "cso_params_2019_vs_2026.csv").set_index("waterbody")
     old_gauge = load_old_rules().set_index("waterbody").sensor_id
+    setup = (cso.load_rules(), old, old_gauge)
+    fixed = {r.waterbody: (yearly(now), yearly(then)) for r, now, then
+             in both_versions(*load_without_false_rain(), *setup)}
     rows, years = [], []
-    for r in cso.load_rules().itertuples():
-        s = volumes(by_gauge, r.gauge, r[3:9]).assign(waterbody=r.waterbody)
-        rows.append(s)
-        year = s.start.dt.year
+    for r, now, then in both_versions(panel, filled, *setup):
+        rows.append(now)
+        year = now.start.dt.year
         g_then = old_gauge[r.waterbody]
-        then = volumes(by_gauge, g_then,
-                       [old.loc[r.waterbody, f"{k}_2019"] for k in "ABCDEF"])
-        then = pd.concat([then[(then.start >= RULES_FROM) & (then.start < NEW_SYSTEM)],
-                          s[s.start >= NEW_SYSTEM]])
-        by_then = then.groupby(then.start.dt.year).volume_mg.sum()
+        by_now, by_then = yearly(now), yearly(then)
+        fix_now, fix_then = fixed[r.waterbody]
         for y in share.index:
-            years.append(dict(waterbody=r.waterbody, year=y,
-                              volume_mg=round(s.volume_mg[year == y].sum(), 1),
-                              storms=int((year == y).sum()),
-                              gauge_pct=int(share.loc[y, r.gauge]),
-                              volume_then_mg=(round(by_then.get(y, 0.0), 1)
-                                              if y in share_then.index else None),
-                              gauge_then_pct=(share_then.loc[y, g_then]
-                                              if y in share_then.index else None)))
+            had_rules = y in share_then.index
+            years.append(dict(
+                waterbody=r.waterbody, year=y,
+                volume_mg=round(by_now.get(y, 0.0), 1),
+                storms=int((year == y).sum()),
+                gauge_pct=int(share.loc[y, r.gauge]),
+                volume_then_mg=round(by_then.get(y, 0.0), 1) if had_rules else None,
+                gauge_then_pct=share_then.loc[y, g_then] if had_rules else None,
+                volume_no_false_rain_mg=round(fix_now.get(y, 0.0), 1),
+                volume_then_no_false_rain_mg=(round(fix_then.get(y, 0.0), 1)
+                                              if had_rules else None)))
     allrows = pd.concat(rows)
     for g, other, a, b in STAND_IN:
         swapped = (allrows.stand_in & (allrows.gauge == g) & (allrows.start >= a)

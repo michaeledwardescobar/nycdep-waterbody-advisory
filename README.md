@@ -4,6 +4,7 @@ When it rains, sewage can overflow into New York City's creeks, rivers and bays,
 
 - **[Advisory page](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/)**: status at the last check, history and citywide rank for each waterbody
 - **[Rainfall map](https://michaeledwardescobar.github.io/nycdep-waterbody-advisory/rainfall.html)**: rain at DEP's 14 gauges over any period
+- **[Guide](GUIDE.md)**: what DEP measures, what it calculates, what has been confirmed and what nobody knows, with a map of every sewer outfall
 
 ## What it shows
 
@@ -58,6 +59,7 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 ## How we know it's right
 
 - **Today's rules, against DEP's live system:** both formulas have been checked against everything DEP has served since July 7, 2026. All advisory values (more than 49,000) and all 2,240 overflow volumes match. The advisory check repeats daily.
+- **Overflow volumes, against DEP's annual reports:** DEP separately models each year with weather radar and reports the volume at every outfall. For 2020 to 2022, 2024 and 2025, this project's citywide totals are within 11% of DEP's every year. Single waterbodies are rougher, typically off by about a third. The [guide](GUIDE.md) has the comparison.
 - **Older rules, against DEP's notices:** since September 2020, the end time matches to the hour for 97.8% of 2,761 listings. Where DEP stated its own rain total, 736 of 737 match. Before September 2020 it is 81%, because DEP's clock and gauge readings that day often differed from its archive. Fitted only to notices through 2022, the rules still predict 94% of 2023 to 2025 exactly. `analysis/rules_2019_2025_check.csv` shows every listing next to the formula.
 - **Rules at the time, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 580 of 590 reporting days (98%) had a modeled advisory. The other 10:
   - Two were pipe breaks.
@@ -82,11 +84,13 @@ Several times since 2021 a gauge read almost nothing for weeks while the others 
 - **Stand-in gauges:** the one DEP used for that waterbody at other times, or else the closest.
 - **Range:** the same swap was tried on every stretch of equal length when the real gauge worked. The range covers the middle 80% of the errors.
 - **Check:** DEP sent a notice on 52 mornings when Coney Island Creek should have been listed. It was listed on none of them.
-- **Volumes** use DEP's older coefficients, which are unchecked. Rare storms such as Ida make up much of the total.
+- **Volumes** use DEP's older coefficients. Rare storms such as Ida make up much of the total.
+- **Second check:** DEP's annual report uses radar rain, so the broken gauge didn't affect it. For 2021 it gives 2,799 MG at the three waterbodies on the Coney Island gauge that have a formula. This estimate gives 2,396. For the Hudson River it is much too low: 473 MG against DEP's 1,263.
 
 ## Limits
 
-- **Older overflow volumes are unchecked.** They use the coefficients in DEP's old settings table, but DEP never published volumes to compare them with.
+- **Older overflow volumes are checked by year, not by storm.** DEP never published storm-by-storm volumes before July 2026.
+- **DEP's gauges sometimes record rain that didn't fall.** The advisory history keeps it, because DEP's advisories used it. Overflow volumes come both ways: as recorded, and with 216 false hours removed. Port Richmond has also read about twice its neighbors since July 2024, which isn't corrected. The [guide](GUIDE.md) explains how false rain is told apart from a local cloudburst.
 - **Predictions, not measurements.** Neither the advisories nor the overflow volumes are measured.
 - **Broken gauges.** When DEP judged a gauge faulty it used another one, and so does this project. The dates are in `STAND_IN` in `analysis/reconstruct_all.py`. The longest is September 2020 to May 2022, when Bowery Bay stood in for both Newtown Creek and Tallman Island. For North River in 2020 DEP didn't name the replacement; this project assumes Wards Island.
 - **Outages DEP didn't flag** are left blank, because its notices showed those gauges reading zero. The longest were at North River (2021) and Coney Island (April 2021 to March 2022), so overflow totals for those years are undercounts.
@@ -100,7 +104,11 @@ Several times since 2021 a gauge read almost nothing for weeks while the others 
 | `analysis/all_waterbody_episodes.csv` | The same since 2018 under today's rules |
 | `analysis/waterbody_summary_at_the_time.csv`, `waterbody_summary.csv` | One line per waterbody, for each history |
 | `analysis/cso_storms.csv` | Estimated overflow for every storm since 2018, in million gallons |
-| `analysis/cso_volume_by_year.csv` | Yearly overflow, with the share of the year that has rain data |
+| `analysis/cso_volume_by_year.csv` | Yearly overflow, as recorded and with false rain removed, with the share of the year that has rain data |
+| `analysis/outfalls/outfalls.csv` | All 415 sewer outfalls: location, and DEP's modeled overflows and gallons by year |
+| `analysis/outfalls/dep_vs_project.csv` | This project's yearly overflow next to DEP's annual reports |
+| `analysis/false_rain.csv` | Each false rain reading, why it was rejected and what the nearest gauges caught |
+| `analysis/gauge_vs_neighbors.csv`, `silent_storms.csv` | Each gauge compared with its nearest neighbors, and storms a gauge missed |
 | `analysis/rules_2019_2025_check.csv` | Every notice listing next to what the older rules give |
 | `analysis/missed/` | Separate estimates for the gauge outages DEP didn't flag |
 | `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
@@ -109,7 +117,7 @@ Several times since 2021 a gauge read almost nothing for weeks while the others 
 | `data/notify_nyc/` | DEP's public notices since May 2019, one row per waterbody listed |
 | `sprtk/` | State sewage discharge reports, cleaned |
 
-GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/recover_2019_rules.py`, `analysis/cso_volume_history.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top.
+GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/recover_2019_rules.py`, `analysis/rain_check.py`, `analysis/cso_volume_history.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top. The outfall tables and pictures (`analysis/outfalls/`, `analysis/figures/`) are run by hand when DEP files a new report.
 
 ## References
 
@@ -120,6 +128,7 @@ GitHub runs everything automatically: it logs DEP's live advisories several time
 
 **DEP reports**
 - [2021 CSO Best Management Practices annual report](https://www.nyc.gov/assets/dep/downloads/pdf/water/stormwater/spdes-bmp-cso-annual-report-2021.pdf) (PDF). Introduces the updated advisory system. Rainfall data and the 4-hour storm gap are on pages 96 to 98, and how DEP models overflow volumes on pages 99 to 107.
+- Annual CSO reports as filed with the state, with the outfall tables used here: [2021](https://extapps.dec.ny.gov/data/IF/SPDES/NY0026131/Report.IndSPDES.NY0026131.2022-05-02.CSOAnnual2021_x.pdf), [2022](https://extapps.dec.ny.gov/data/IF/SPDES/NY0026131/Report.IndSPDES.NY0026131.2023-05-01.CSOAnnual2022_x.pdf), [2025](https://extapps.dec.ny.gov/data/IF/SPDES/NY0026131/Report.IndSPDES.NY0026131.2026-05-01.CSOAnnual2025_x.pdf) (large PDFs). Each also covers the year before. No 2023 report was found. PDF page 416 of the 2021 report explains the switch from gauges to radar rain.
 - [InfoWorks Citywide Recalibration Report, 2012](https://www.nyc.gov/assets/dep/downloads/pdf/water/nyc-waterways/citywide-ltcp/infoworks-citywide-recalibration-report.pdf) (PDF). The sewer models behind DEP's overflow estimates.
 - [Flushing Creek plan: public response summary, 2017](https://www.nyc.gov/assets/dep/downloads/pdf/water/nyc-waterways/flushing-creek/flushing-creek-ltcp-public-response.pdf) (PDF). Why DEP plans around JFK Airport's 2008 rainfall (pages 3 and 4).
 
