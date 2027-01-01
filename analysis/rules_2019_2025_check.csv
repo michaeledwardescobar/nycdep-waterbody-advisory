@@ -80,7 +80,7 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2020-03-17 08:00:00,Alley Creek,TI,True,True,2020-03-17 11:00:00,2020-03-17 13:00:00,False
 2020-03-17 09:00:00,Alley Creek,TI,True,True,2020-03-17 11:00:00,2020-03-17 13:00:00,False
 2020-03-19 08:00:00,Alley Creek,TI,False,True,,2020-03-21 00:00:00,False
-2020-03-20 08:00:00,Alley Creek,TI,True,True,2020-03-21 06:00:00,2020-03-21 21:00:00,False
+2020-03-20 08:00:00,Alley Creek,TI,True,True,2020-03-21 06:00:00,2020-03-21 06:00:00,False
 2020-03-24 08:00:00,Alley Creek,TI,True,True,2020-03-26 03:00:00,2020-03-26 03:00:00,False
 2020-03-29 08:00:00,Alley Creek,TI,True,True,2020-03-30 09:00:00,2020-03-30 09:00:00,False
 2020-03-31 08:00:00,Alley Creek,TI,True,True,2020-03-31 15:00:00,2020-03-31 15:00:00,False
@@ -393,7 +393,6 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2022-06-02 10:00:00,"Arthur Kill, Upper",PR,True,True,2022-06-02 18:00:00,2022-06-02 18:00:00,False
 2022-06-09 08:00:00,"Arthur Kill, Upper",PR,True,True,2022-06-09 15:00:00,2022-06-09 15:00:00,True
 2022-07-28 08:00:00,"Arthur Kill, Upper",PR,True,True,2022-07-28 08:00:00,2022-07-28 08:00:00,False
-2022-08-18 08:00:00,"Arthur Kill, Upper",PR,False,True,,2022-08-18 09:00:00,False
 2022-09-13 08:00:00,"Arthur Kill, Upper",PR,True,True,2022-09-13 23:00:00,2022-09-13 23:00:00,False
 2022-10-02 08:00:00,"Arthur Kill, Upper",PR,True,True,2022-10-02 07:00:00,2022-10-02 07:00:00,True
 2023-01-26 09:00:00,"Arthur Kill, Upper",PR,True,True,2023-01-26 21:00:00,2023-01-26 21:00:00,True
@@ -1871,7 +1870,6 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2020-02-26 08:00:00,Flushing Bay,TI,True,True,2020-02-26 09:00:00,2020-02-26 09:00:00,False
 2020-03-17 08:00:00,Flushing Bay,TI,False,True,,2020-03-17 09:00:00,False
 2020-03-17 09:00:00,Flushing Bay,TI,False,True,,2020-03-17 09:00:00,False
-2020-03-20 08:00:00,Flushing Bay,TI,False,True,,2020-03-20 19:00:00,False
 2020-03-29 08:00:00,Flushing Bay,TI,True,True,2020-03-29 15:00:00,2020-03-29 15:00:00,False
 2020-03-31 08:00:00,Flushing Bay,TI,False,True,,2020-03-31 07:00:00,False
 2020-04-06 08:00:00,Flushing Bay,TI,False,True,,2020-04-06 07:00:00,False
@@ -2063,7 +2061,7 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2020-03-17 08:00:00,Flushing Creek,TI,True,True,2020-03-17 18:00:00,2020-03-17 21:00:00,False
 2020-03-17 09:00:00,Flushing Creek,TI,True,True,2020-03-17 18:00:00,2020-03-17 21:00:00,False
 2020-03-18 08:00:00,Flushing Creek,TI,True,True,2020-03-18 09:00:00,2020-03-18 09:00:00,False
-2020-03-20 08:00:00,Flushing Creek,TI,True,True,2020-03-21 17:00:00,2020-03-22 08:00:00,False
+2020-03-20 08:00:00,Flushing Creek,TI,True,True,2020-03-21 17:00:00,2020-03-21 17:00:00,False
 2020-03-29 08:00:00,Flushing Creek,TI,True,True,2020-03-30 21:00:00,2020-03-30 21:00:00,False
 2020-03-31 08:00:00,Flushing Creek,TI,True,True,2020-04-01 02:00:00,2020-04-01 02:00:00,False
 2020-04-06 08:00:00,Flushing Creek,TI,True,True,2020-04-06 19:00:00,2020-04-06 19:00:00,False
@@ -2440,7 +2438,6 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2021-10-31 08:41:00,"Fresh Kills, Lower",PR,True,True,2021-10-31 07:00:00,2021-10-31 07:00:00,False
 2022-01-02 08:00:00,"Fresh Kills, Lower",PR,True,True,2022-01-02 16:00:00,2022-01-02 16:00:00,False
 2022-06-02 10:00:00,"Fresh Kills, Lower",PR,True,True,2022-06-02 14:00:00,2022-06-02 14:00:00,False
-2022-08-18 08:00:00,"Fresh Kills, Lower",PR,False,True,,2022-08-18 07:00:00,False
 2022-09-13 08:00:00,"Fresh Kills, Lower",PR,True,True,2022-09-13 19:00:00,2022-09-13 19:00:00,False
 2023-02-28 08:00:00,"Fresh Kills, Lower",PR,True,True,2023-02-28 10:00:00,2023-02-28 10:00:00,True
 2023-03-11 08:00:00,"Fresh Kills, Lower",PR,True,True,2023-03-11 11:00:00,2023-03-11 11:00:00,False
@@ -2500,7 +2497,6 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2021-10-31 08:41:00,"Fresh Kills, Upper",PR,True,True,2021-10-31 07:00:00,2021-10-31 07:00:00,False
 2022-01-02 08:00:00,"Fresh Kills, Upper",PR,True,True,2022-01-02 16:00:00,2022-01-02 16:00:00,False
 2022-06-02 10:00:00,"Fresh Kills, Upper",PR,True,True,2022-06-02 15:00:00,2022-06-02 15:00:00,False
-2022-08-18 08:00:00,"Fresh Kills, Upper",PR,False,True,,2022-08-18 07:00:00,False
 2022-09-13 08:00:00,"Fresh Kills, Upper",PR,True,True,2022-09-13 20:00:00,2022-09-13 20:00:00,False
 2023-02-28 08:00:00,"Fresh Kills, Upper",PR,True,True,2023-02-28 10:00:00,2023-02-28 10:00:00,True
 2023-03-07 08:00:00,"Fresh Kills, Upper",PR,True,True,2023-03-07 07:00:00,2023-03-07 07:00:00,True
@@ -2552,7 +2548,7 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2019-06-14 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-06-14 10:00:00,2019-06-14 10:00:00,False
 2019-06-20 08:00:00,"Gowanus Canal, Inner",RH,False,True,,2019-06-20 11:00:00,False
 2019-06-25 08:00:00,"Gowanus Canal, Inner",RH,False,True,,2019-06-25 12:00:00,False
-2019-08-04 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-08-04 17:00:00,2019-08-05 01:00:00,False
+2019-08-04 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-08-04 17:00:00,2019-08-04 17:00:00,False
 2019-08-08 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-08-08 23:00:00,2019-08-08 23:00:00,False
 2019-09-03 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-09-03 17:00:00,2019-09-03 17:00:00,False
 2019-09-07 08:00:00,"Gowanus Canal, Inner",RH,True,True,2019-09-07 15:00:00,2019-09-07 15:00:00,False
@@ -2714,7 +2710,7 @@ sent,waterbody,gauge,listed,formula_listed,posted_end,formula_end,stated
 2019-06-20 08:00:00,"Gowanus Canal, Outer",RH,False,True,,2019-06-20 09:00:00,False
 2019-06-25 08:00:00,"Gowanus Canal, Outer",RH,False,True,,2019-06-25 09:00:00,False
 2019-07-25 08:00:00,"Gowanus Canal, Outer",NC,True,True,2019-07-25 14:00:00,2019-07-25 15:00:00,False
-2019-08-04 08:00:00,"Gowanus Canal, Outer",RH,True,True,2019-08-04 14:00:00,2019-08-05 01:00:00,False
+2019-08-04 08:00:00,"Gowanus Canal, Outer",RH,True,True,2019-08-04 14:00:00,2019-08-04 14:00:00,False
 2019-09-03 08:00:00,"Gowanus Canal, Outer",RH,True,True,2019-09-03 18:00:00,2019-09-03 18:00:00,False
 2019-09-07 08:00:00,"Gowanus Canal, Outer",RH,True,True,2019-09-07 12:00:00,2019-09-07 12:00:00,False
 2019-10-08 08:00:00,"Gowanus Canal, Outer",RH,False,True,,2019-10-08 07:00:00,False

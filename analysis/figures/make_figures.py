@@ -2,8 +2,9 @@
 make_figures.py — draws the pictures used in GUIDE.md.
 
 Usage:  pip install matplotlib; python analysis/figures/make_figures.py
-        (after rain_check.py, cso_volume_history.py and outfalls/compare_volumes.py)
-Writes: outfall_map.png, dep_vs_project.png, double_mass.png, recount.png
+        (after clean_rain.py, cso_volume_history.py and outfalls/compare_volumes.py)
+Writes: outfall_map.png, dep_vs_project.png, double_mass.png, recount.png,
+        rain_vs_radar.png
 """
 import json
 import sys
@@ -102,12 +103,12 @@ def dep_vs_project():
                label="Within a factor of 1.5")
     ax.scatter(x[out], y[out], s=64, c=ORANGE, marker="D", ec=PAPER, lw=1, zorder=4,
                label="Further off")
-    side = {"Upper New York Bay": (8, -10, "left"), "Gravesend Bay": (9, 1, "left"),
-            "Flushing Creek": (8, -14, "left"), "Flushing Bay": (2, 12, "center"),
+    side = {"Upper New York Bay": (9, 2, "left"), "Gravesend Bay": (9, 1, "left"),
+            "Flushing Creek": (8, -11, "left"), "Flushing Bay": (-9, 5, "right"),
             "East River (all stretches)": (9, -9, "left"),
             "Bronx River, Lower": (-9, 0, "right"),
-            "Fresh Creek": (-9, -4, "right"),
-            "Newtown Creek (both parts)": (10, 2, "left"),
+            "Fresh Creek": (-9, -4, "right"), "Hendrix Creek": (-9, 4, "right"),
+            "Newtown Creek (both parts)": (9, -4, "left"),
             "Bowery Bay": (-8, 6, "right"), "Westchester Creek": (-8, 4, "right"),
             "Bergen Basin": (9, -5, "left"), "Paerdegat Basin": (9, -9, "left"),
             "Alley Creek": (-9, 4, "right"), "Kill Van Kull": (9, -3, "left"),
@@ -153,7 +154,7 @@ def double_mass():
             ax.annotate(str(y), (p.near, p.own), xytext=(5, -13),
                         textcoords="offset points", fontsize=8.5, color=SOFT)
         ax.set_title({"OH": "Owls Head: steady, so differences are weather",
-                      "PR": "Port Richmond: bends to twice the slope in July 2024",
+                      "PR": "Port Richmond: bends to twice the slope in May 2024",
                       "RK": "Rockaway: bends upward in late 2025"}[g],
                      loc="left", fontsize=12, fontweight="bold")
         ax.set_ylabel(f"{NAMES[g]}, inches")
@@ -198,9 +199,44 @@ def recount():
     fig.savefig(HERE / "recount.png")
 
 
+def rain_vs_radar():
+    t = pd.read_csv(ANALYSIS / "rain_vs_radar.csv")
+    t = t[t.month == "all"]
+    fig, ax = plt.subplots(figsize=(8, 7.2), dpi=170)
+    ends = np.array([0, 66])
+    ax.fill_between(ends, ends * .8, ends * 1.1, color="#e9e9e6", lw=0, zorder=1)
+    ax.plot(ends, ends, color=GRAY, lw=1.2, zorder=2)
+    moved = (t.raw_in - t.cleaned_in).abs() > 4
+    for r in t[moved].itertuples():
+        ax.plot([r.radar_in] * 2, [r.raw_in, r.cleaned_in], color=LINE, lw=1.4, zorder=2)
+    ax.scatter(t.radar_in, t.raw_in, s=58, c=ORANGE, marker="D", ec=PAPER, lw=1, zorder=3,
+               label="Raw gauge")
+    ax.scatter(t.radar_in, t.cleaned_in, s=58, c=BLUE, ec=PAPER, lw=1, zorder=4,
+               label="Cleaned")
+    for g, y, name, xy, ha in (("PR", 2025, "Port Richmond 2025", (9, -2), "left"),
+                               ("NC", 2022, "Newtown Creek 2022", (9, -2), "left"),
+                               ("CI", 2021, "Coney Island 2021", (-9, 0), "right"),
+                               ("NR", 2021, "North River 2021", (-9, -4), "right"),
+                               ("NC", 2021, "Newtown Creek 2021", (-9, 0), "right")):
+        r = t[(t.gauge == g) & (t.year == y)].iloc[0]
+        ax.annotate(name, (r.radar_in, r.raw_in), xytext=xy, textcoords="offset points",
+                    ha=ha, va="center", fontsize=9)
+    ax.set(xlim=(30, 60), ylim=(0, 66), xlabel="DEP's radar rain, inches per year",
+           ylabel="Gauge record, inches per year")
+    ax.grid(color=LINE, lw=.6, zorder=0)
+    ax.text(58.2, 60.5, "equal", color=SOFT, fontsize=9)
+    ax.legend(loc="lower right", frameon=False)
+    heading(fig, "Cleaning brings every gauge in line with radar",
+            "Each point is one gauge in one year: 2020, 2021, 2022 or 2025. Shaded: 80 to "
+            "110% of radar.\nRadar checks the corrections; it isn't what fills the gaps.")
+    fig.subplots_adjust(.1, .09, .97, .85)
+    fig.savefig(HERE / "rain_vs_radar.png")
+
+
 if __name__ == "__main__":
     outfall_map()
     dep_vs_project()
     double_mass()
     recount()
-    print("Wrote four pictures to", HERE)
+    rain_vs_radar()
+    print("Wrote five pictures to", HERE)

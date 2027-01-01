@@ -56,10 +56,19 @@ DEP also estimates overflow volume, in million gallons, for 32 waterbodies:
 
 *D* is the storm's rainfall in inches, *T* is its duration in hours, and *a* to *f* are DEP's coefficients for each waterbody. Here, rain no more than 4 hours apart is one storm. The advisory page shows the estimated volume for each year.
 
+## Two rain datasets
+
+DEP's gauges are the weak point, so the rain is kept in two versions:
+
+- **Raw** is exactly what DEP serves. Recreating DEP's advisories uses this, plus the few changes DEP made itself. Bad readings that DEP used stay in.
+- **Cleaned** is this project's best estimate of the rain that fell. Yearly totals are 81 to 109% of the radar rain in DEP's own reports, where raw ones range from 7 to 175%.
+
+The advisory history recreates DEP. The cleaned rain isn't used for advisories yet. The [guide](GUIDE.md) explains how bad readings are told apart from local cloudbursts.
+
 ## How we know it's right
 
 - **Today's rules, against DEP's live system:** both formulas have been checked against everything DEP has served since July 7, 2026. All advisory values (more than 49,000) and all 2,240 overflow volumes match. The advisory check repeats daily.
-- **Overflow volumes, against DEP's annual reports:** DEP separately models each year with weather radar and reports the volume at every outfall. For 2020 to 2022, 2024 and 2025, this project's citywide totals are within 11% of DEP's every year. Single waterbodies are rougher, typically off by about a third. The [guide](GUIDE.md) has the comparison.
+- **Overflow volumes, against DEP's annual reports:** DEP separately models each year with weather radar and reports the volume at every outfall. For 2020 to 2022, 2024 and 2025, today's formula with the cleaned rain is within 9% of DEP's citywide total every year. Single waterbodies are rougher. The [guide](GUIDE.md) has the comparison.
 - **Older rules, against DEP's notices:** since September 2020, the end time matches to the hour for 97.8% of 2,761 listings. Where DEP stated its own rain total, 736 of 737 match. Before September 2020 it is 81%, because DEP's clock and gauge readings that day often differed from its archive. Fitted only to notices through 2022, the rules still predict 94% of 2023 to 2025 exactly. `analysis/rules_2019_2025_check.csv` shows every listing next to the formula.
 - **Rules at the time, against state records:** DEP reports citywide sewer overflows to New York State. From January 2021 to November 2026, 580 of 590 reporting days (98%) had a modeled advisory. The other 10:
   - Two were pipe breaks.
@@ -90,9 +99,9 @@ Several times since 2021 a gauge read almost nothing for weeks while the others 
 ## Limits
 
 - **Older overflow volumes are checked by year, not by storm.** DEP never published storm-by-storm volumes before July 2026.
-- **DEP's gauges sometimes record rain that didn't fall.** The advisory history keeps it, because DEP's advisories used it. Overflow volumes come both ways: as recorded, and with 216 false hours removed. Port Richmond has also read about twice its neighbors since July 2024, which isn't corrected. The [guide](GUIDE.md) explains how false rain is told apart from a local cloudburst.
+- **DEP's gauges are often wrong.** They go dead, count rain twice, or read high for months. *Rules at the time* keeps those errors, because DEP's advisories did. *Today's rules* leaves out impossible readings and dead gauges, but keeps smaller errors.
 - **Predictions, not measurements.** Neither the advisories nor the overflow volumes are measured.
-- **Broken gauges.** When DEP judged a gauge faulty it used another one, and so does this project. The dates are in `STAND_IN` in `analysis/reconstruct_all.py`. The longest is September 2020 to May 2022, when Bowery Bay stood in for both Newtown Creek and Tallman Island. For North River in 2020 DEP didn't name the replacement; this project assumes Wards Island.
+- **Broken gauges.** When DEP judged a gauge faulty it used another one, and so does this project. The dates are in `data/model_config/dep_rain_decisions.csv`. The longest is September 2020 to May 2022, when Bowery Bay stood in for both Newtown Creek and Tallman Island. For North River in 2020 DEP didn't name the replacement; this project assumes Wards Island.
 - **Outages DEP didn't flag** are left blank, because its notices showed those gauges reading zero. The longest were at North River (2021) and Coney Island (April 2021 to March 2022), so overflow totals for those years are undercounts.
 - Advisories only cover rain. Pipe breaks and other dry-weather spills don't appear.
 
@@ -104,20 +113,24 @@ Several times since 2021 a gauge read almost nothing for weeks while the others 
 | `analysis/all_waterbody_episodes.csv` | The same since 2018 under today's rules |
 | `analysis/waterbody_summary_at_the_time.csv`, `waterbody_summary.csv` | One line per waterbody, for each history |
 | `analysis/cso_storms.csv` | Estimated overflow for every storm since 2018, in million gallons |
-| `analysis/cso_volume_by_year.csv` | Yearly overflow, as recorded and with false rain removed, with the share of the year that has rain data |
+| `analysis/cso_volume_by_year.csv` | Yearly overflow, with DEP's rain and with the cleaned rain |
 | `analysis/outfalls/outfalls.csv` | All 415 sewer outfalls: location, and DEP's modeled overflows and gallons by year |
 | `analysis/outfalls/dep_vs_project.csv` | This project's yearly overflow next to DEP's annual reports |
 | `analysis/false_rain.csv` | Each false rain reading, why it was rejected and what the nearest gauges caught |
 | `analysis/gauge_vs_neighbors.csv`, `silent_storms.csv` | Each gauge compared with its nearest neighbors, and storms a gauge missed |
 | `analysis/rules_2019_2025_check.csv` | Every notice listing next to what the older rules give |
 | `analysis/missed/` | Separate estimates for the gauge outages DEP didn't flag |
-| `data/rain_history/` | Hourly rain at DEP's 14 gauges since 2018 |
+| `data/rain_history/` | **Raw rain:** hourly readings at DEP's 14 gauges since 2018, as DEP serves them |
+| `data/rain_cleaned/` | **Cleaned rain:** the same hours, corrected, with every change in `corrections.csv` |
+| `data/model_config/dep_rain_decisions.csv` | The gauges DEP swapped and the readings it threw out |
+| `analysis/suspect_rain_vs_dep.csv` | Each doubtful reading, and whether DEP used it |
+| `analysis/rain_vs_radar.csv`, `data/radar_rain/` | Both rain datasets next to the radar rain in DEP's reports |
 | `data/advisory_log_*.csv` | DEP's live advisories, logged since July 2026 |
 | `data/model_config/` | DEP's thresholds, coefficients and gauge for each waterbody, today and for 2019 to 2025 |
 | `data/notify_nyc/` | DEP's public notices since May 2019, one row per waterbody listed |
 | `sprtk/` | State sewage discharge reports, cleaned |
 
-GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/recover_2019_rules.py`, `analysis/rain_check.py`, `analysis/cso_volume_history.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top. The outfall tables and pictures (`analysis/outfalls/`, `analysis/figures/`) are run by hand when DEP files a new report.
+GitHub runs everything automatically: it logs DEP's live advisories several times a day, and updates the rain, history and site daily. The scripts are `scraper/`, `analysis/reconstruct_all.py`, `analysis/recover_2019_rules.py`, `analysis/rain_check.py`, `analysis/clean_rain.py`, `analysis/cso_volume_history.py`, `analysis/estimate_cso_volume.py` and `sprtk/`, each with notes at the top. The outfall tables and pictures (`analysis/outfalls/`, `analysis/figures/`) are run by hand when DEP files a new report.
 
 ## References
 

@@ -31,8 +31,8 @@ more. Most are probably short outages, though a few could be real gaps in the ra
 They are not filled in anywhere.
 
 The advisory history does NOT use this. DEP's own advisories used the false rain,
-so removing it would make the history less like what DEP posted. It is used only
-for the second overflow volume estimate in cso_volume_history.py.
+so removing it would make the history less like what DEP posted. It is used in
+clean_rain.py, which builds this project's own cleaned rain record.
 
 Usage:  python analysis/rain_check.py
 Writes: analysis/false_rain.csv, gauge_vs_neighbors.csv, silent_storms.csv
@@ -43,7 +43,7 @@ import numpy as np
 import pandas as pd
 
 from rainfall_map import GAUGE_SITES
-from reconstruct_all import STAND_IN, load_panel, qc, substitute
+from reconstruct_all import STAND_IN, load_panel, qc
 
 OUT = Path(__file__).resolve().parent
 RECOUNT = 0.7225      # share of the running total that gets logged again
@@ -99,14 +99,6 @@ def false_rain(panel):
                 nearest_miles=" ".join(f"{miles(SITES[g], SITES[n]):.1f}" for n in near),
                 nearest_most_in=round(others[i], 2)))
     return pd.DataFrame(rows).sort_values(["hour", "gauge"]).reset_index(drop=True)
-
-
-def load_without_false_rain():
-    """Like reconstruct_all.load_clean(), with the false rain set to zero first."""
-    panel = load_panel()
-    for r in false_rain(panel).itertuples():
-        panel.loc[r.hour, r.gauge] = 0.0
-    return substitute(qc(panel))
 
 
 def storm_totals(panel):

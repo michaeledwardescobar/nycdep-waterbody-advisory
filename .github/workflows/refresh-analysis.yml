@@ -44,6 +44,7 @@ jobs:
         run: |
           python analysis/reconstruct_all.py
           python analysis/rain_check.py
+          python analysis/clean_rain.py
           python analysis/cso_volume_history.py
 
       - name: Commit

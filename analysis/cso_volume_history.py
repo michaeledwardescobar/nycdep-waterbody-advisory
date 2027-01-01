@@ -13,11 +13,11 @@ total rain, its length in hours, at the waterbody's DEP gauge. Two versions:
                   per storm from the old system; analysis/outfalls/ compares
                   the yearly totals with its annual reports.
 
-Each comes a second time with the false rain in false_rain.csv taken out first
-(see rain_check.py): volume_no_false_rain_mg and volume_then_no_false_rain_mg.
-The first pair shows what DEP's formula gives with DEP's readings as they are. The
-second is the better estimate of what overflowed. Port Richmond has read about
-twice its neighbors since July 2024 and is NOT corrected in either.
+volume_then_mg is the recreation of DEP: its formula and the rain as it used it, bad
+readings included. Each volume also comes with the cleaned rain record instead (see
+clean_rain.py): volume_cleaned_rain_mg and volume_then_cleaned_rain_mg. Comparing
+them shows what the bad readings do. gauge_then_pct is the share of the year
+without an outage DEP didn't notice; those weeks count as dry in volume_then_mg.
 
 Read them all as what DEP's formula gives, not as measured overflow.
 
@@ -37,9 +37,9 @@ import numpy as np
 import pandas as pd
 
 import estimate_cso_volume as cso
-from reconstruct_all import (EPOCH, HOUR, RULES_FROM, STAND_IN, load_clean,
-                             load_old_rules, to_hours)
-from rain_check import load_without_false_rain
+from clean_rain import load_cleaned
+from reconstruct_all import (EPOCH, HOUR, RULES_FROM, STAND_IN, load_as_dep_used,
+                             load_clean, load_old_rules, to_hours)
 
 OUT = Path(__file__).resolve().parent
 NEW_SYSTEM = pd.Timestamp("2026-06-26")
@@ -92,21 +92,25 @@ def yearly(s):
 
 def main():
     panel, filled = load_clean()
+    as_dep, swapped_in, dead = load_as_dep_used()
     good = panel.notna()
     share = (100 * good.groupby(good.index.year).mean()).round()
-    since = good[RULES_FROM:]
+    since = ~dead[RULES_FROM:]
     share_then = (100 * since.groupby(since.index.year).mean()).round()
     old = pd.read_csv(OUT / "cso_params_2019_vs_2026.csv").set_index("waterbody")
     old_gauge = load_old_rules().set_index("waterbody").sensor_id
     setup = (cso.load_rules(), old, old_gauge)
+    cleaned = load_cleaned()
     fixed = {r.waterbody: (yearly(now), yearly(then)) for r, now, then
-             in both_versions(*load_without_false_rain(), *setup)}
+             in both_versions(cleaned, cleaned.isna(), *setup)}
+    dep = {r.waterbody: yearly(then) for r, _, then
+           in both_versions(as_dep, swapped_in, *setup)}
     rows, years = [], []
-    for r, now, then in both_versions(panel, filled, *setup):
+    for r, now, _ in both_versions(panel, filled, *setup):
         rows.append(now)
         year = now.start.dt.year
         g_then = old_gauge[r.waterbody]
-        by_now, by_then = yearly(now), yearly(then)
+        by_now, by_then = yearly(now), dep[r.waterbody]
         fix_now, fix_then = fixed[r.waterbody]
         for y in share.index:
             had_rules = y in share_then.index
@@ -117,9 +121,9 @@ def main():
                 gauge_pct=int(share.loc[y, r.gauge]),
                 volume_then_mg=round(by_then.get(y, 0.0), 1) if had_rules else None,
                 gauge_then_pct=share_then.loc[y, g_then] if had_rules else None,
-                volume_no_false_rain_mg=round(fix_now.get(y, 0.0), 1),
-                volume_then_no_false_rain_mg=(round(fix_then.get(y, 0.0), 1)
-                                              if had_rules else None)))
+                volume_cleaned_rain_mg=round(fix_now.get(y, 0.0), 1),
+                volume_then_cleaned_rain_mg=(round(fix_then.get(y, 0.0), 1)
+                                             if had_rules else None)))
     allrows = pd.concat(rows)
     for g, other, a, b in STAND_IN:
         swapped = (allrows.stand_in & (allrows.gauge == g) & (allrows.start >= a)

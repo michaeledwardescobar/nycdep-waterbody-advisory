@@ -1,0 +1,23 @@
+gauge,start,end,dep_used,basis
+NC,2019-08-22,2019-09-08,BB,posted end times fit this gauge
+NC,2020-09-05,2022-05-10,BB,posted end times fit this gauge
+NC,2022-06-01,2022-06-05,BB,posted end times fit this gauge
+NC,2023-02-16,2023-09-08,BB,posted end times fit this gauge
+NC,2024-03-09,2024-03-15,BB,posted end times fit this gauge
+NC,2025-03-20,2025-04-20,BB,posted end times fit this gauge
+TI,2020-09-05,2022-05-16,BB,posted end times fit this gauge
+TI,2024-01-27,2024-01-29,BB,posted end times fit this gauge
+TI,2025-03-18,2025-04-20,BB,posted end times fit this gauge
+CI,2019-12-13,2020-01-05,OH,named in notices
+CI,2020-08-04,2020-09-12,OH,named in notices
+RH,2019-12-13,2020-02-14,OH,named in notices
+RH,2020-03-28,2020-04-20,OH,named in notices
+JA,2019-11-23,2020-01-05,26,named in notices
+JA,2020-02-01,2020-02-14,26,named in notices
+NR,2020-01-11,2020-09-05,WI,guess: notices call the gauge faulty but don't name the replacement
+RH,2019-05-03 11:00,2019-05-03 11:00,nothing,posted advisories only fit without this reading (10.85 in in one hour)
+RH,2019-05-06 15:00,2019-05-06 15:00,nothing,posted advisories only fit without this reading (8.92 in in one hour)
+RH,2019-08-04 02:00,2019-08-04 02:00,nothing,posted advisories only fit without this reading (running total counted twice)
+TI,2020-03-20 01:00,2020-03-20 01:00,nothing,posted advisories only fit without this reading (running total counted twice)
+NC,2022-05-30 07:00,2022-05-30 07:00,nothing,posted advisories only fit without this reading (13.33 in in one hour)
+PR,2022-08-18 02:00,2022-08-18 02:00,nothing,posted advisories only fit without this reading (running total counted twice)
