@@ -1,9 +1,9 @@
 waterbody,gauge_then,gauge_now,threshold_then_in,listed,checkable,episodes_per_yr,pct_time,median_dur_hr
 "Newtown Creek, Upper",NC,NC,0.05,213,289,49.2,34.6,52.0
 "Newtown Creek, Lower",NC,NC,0.05,229,305,49.2,33.8,52.0
-"Bronx River, Lower",HP,HP,0.05,366,446,50.4,33.2,50.0
+"Bronx River, Lower",HP,HP,0.05,366,446,50.3,33.2,50.0
 Coney Island Creek,CI,CI,0.05,278,442,49.7,30.1,45.0
-Flushing Creek,TI,TI,0.05,277,385,49.8,29.3,43.0
+Flushing Creek,TI,TI,0.05,277,385,49.8,29.2,43.0
 Alley Creek,TI,TI,0.05,284,448,54.5,22.5,29.0
 "Hutchinson River, Lower",HP,HP,0.05,119,314,63.9,18.8,18.0
 Paerdegat Basin,CI,CI,0.05,81,257,57.9,17.1,19.0
@@ -18,15 +18,15 @@ Flushing Bay,TI,BB,0.05,130,398,67.7,12.2,10.0
 "Fresh Kills, Upper",PR,PR,0.14,57,354,70.2,11.7,4.0
 "Arthur Kill, Upper",PR,OB,0.08,132,447,81.6,11.6,5.0
 "Fresh Kills, Lower",PR,PR,0.16,57,358,71.2,10.5,4.0
-East River (near Steinway Creek),NC,BB,0.1,133,429,76.2,9.6,4.0
+East River (near Steinway Creek),NC,BB,0.1,133,429,76.1,9.6,4.0
 Harlem River,WI,WI,0.09,63,328,75.8,9.1,5.0
-East River (RFK to Whitestone),NC,TI,0.17,97,416,70.0,7.5,4.0
+East River (RFK to Whitestone),NC,TI,0.17,97,416,69.9,7.5,4.0
 Kill Van Kull,PR,PR,0.17,29,308,77.9,7.0,3.0
-Powell Cove,TI,TI,0.09,35,249,77.4,7.0,4.0
+Powell Cove,TI,TI,0.09,35,249,77.3,7.0,4.0
 Newark Bay,PR,PR,0.46,22,305,47.1,6.3,4.0
 Gravesend Bay,CI,OH,0.2,17,326,77.4,5.2,3.0
 Mill Basin,CI,CI,0.07,21,304,98.2,4.8,2.0
-"East River, Lower",NC,NC,0.39,58,429,56.8,4.2,3.0
+"East River, Lower",NC,NC,0.39,58,429,56.7,4.2,3.0
 Bergen Basin,JA,JA,0.51,48,440,49.6,4.0,3.0
 Thurston Basin,JA,JA,0.53,7,231,47.6,3.9,3.0
 Sheepshead Bay,CI,CI,0.31,5,245,63.2,3.8,3.0
@@ -34,7 +34,7 @@ Shellbank Basin,JA,JA,0.53,7,245,45.9,2.8,3.0
 Eastchester Bay,HP,HP,0.74,28,408,31.8,2.6,3.0
 Jamaica Bay (Queens),26,JA,0.52,11,309,46.6,2.5,3.0
 Erie Basin,RH,RH,0.98,15,397,24.1,2.2,3.0
-Jamaica Bay (Brooklyn),26,26,0.52,11,309,45.7,2.1,3.0
+Jamaica Bay (Brooklyn),26,26,0.52,11,309,45.6,2.1,3.0
 Hudson River (Manhattan),NR,NR,1.38,3,311,15.4,1.5,4.0
 East River (near Throgs Neck),NC,TI,1.41,9,416,14.1,1.0,3.0
 Upper New York Bay,OH,OH,2.39,1,226,4.1,0.9,12.0
