@@ -11,10 +11,10 @@ full model. A gap can come from the formula, the gauge, or rain that fell on one
 not the other.
 
 Three versions of this project's number, in million gallons:
-  project_as_read_mg   DEP's formula at the time, with its gauge readings as they are
-  project_mg           the same without the false rain (see rain_check.py), plus the
-                       estimate for gauge outages DEP didn't flag (see ../missed/)
-  project_today_mg     today's formula, without the false rain; outages not filled
+  project_as_read_mg   recreating DEP: its formula at the time, and the rain as it
+                       used it, bad readings and unnoticed outages included
+  project_mg           the same formula with the cleaned rain (see ../clean_rain.py)
+  project_today_mg     today's formula with the cleaned rain
 
 Usage:  python analysis/outfalls/compare_volumes.py
         (after cso_volume_history.py and extract_reports.py)
@@ -53,11 +53,6 @@ def main():
     vol = pd.read_csv(HERE.parent / "cso_volume_by_year.csv")
     vol["waterbody_group"] = vol.waterbody.map(group)
     vol["gauge"] = vol.waterbody.map(gauge)
-    missed = pd.read_csv(HERE.parent / "missed" / "missed_overflow.csv",
-                         parse_dates=["start"])
-    missed = missed.groupby([missed.waterbody.map(group),
-                             missed.start.dt.year]).volume_then_mg.sum()
-
     # How far the overflow is from the gauge that is used to estimate it.
     average = out[[f"mg_{y}" for y in YEARS[1:]]].mean(axis=1)
     gauges = vol.groupby("waterbody_group").gauge.unique()
@@ -74,15 +69,13 @@ def main():
         if name not in dep.index:
             continue
         cut = year == 2020 and name in CUT_OFF_2020
-        gap = missed.get((name, year), 0.0)
         rows.append(dict(
             waterbody=name, year=year, gauges=" ".join(sorted(gauges[name])),
             miles_to_gauge=far[name],
             dep_report_mg=None if cut else round(dep.loc[name, f"mg_{year}"], 1),
             project_as_read_mg=round(v.volume_then_mg.sum(), 1),
-            project_mg=round(v.volume_then_no_false_rain_mg.sum() + gap, 1),
-            of_which_unflagged_outages_mg=round(gap, 1),
-            project_today_mg=round(v.volume_no_false_rain_mg.sum(), 1),
+            project_mg=round(v.volume_then_cleaned_rain_mg.sum(), 1),
+            project_today_mg=round(v.volume_cleaned_rain_mg.sum(), 1),
             gauge_pct=int(v.gauge_then_pct.min())))
     t = pd.DataFrame(rows)
     t.to_csv(HERE / "dep_vs_project.csv", index=False)

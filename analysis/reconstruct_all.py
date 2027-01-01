@@ -3,16 +3,22 @@ reconstruct_all.py — Reconstruct WQ advisory histories for ALL waterbodies
 from DEP gauge records + DEP model parameters. Generalizes the Newtown
 Creek method:
 
-  QC (automatic, per gauge, cross-validated against the other 13):
+  Rain. Two versions are used here, one for each history below:
+    - DEP's rules at the time run on the rain AS DEP USED IT (load_as_dep_used): the
+      raw readings, plus only the changes DEP made itself. Those are listed in
+      data/model_config/dep_rain_decisions.csv. Bad readings DEP used stay in.
+    - Today's rules run on a lightly screened version (load_clean), described next.
+  This project's own best estimate of the rain is separate: see clean_rain.py.
+
+  Screening for today's rules (per gauge, checked against the other 13):
     - impossible hours: above 3.2 in while no other gauge reads even 0.2 in
       -> replaced with the others' median, as are readings above 0.5 in within
       three days of one while every other gauge is dry
     - dead windows: 30-day sum ~0 while others catch > 2 in -> masked
 
-  Stand-in gauges: when DEP judged a gauge faulty it used another one. STAND_IN
-  lists the dates, worked out from its notices (see recover_2019_rules.py).
-  Other dead windows stay blank, and storms touching them are left out. DEP
-  showed those gauges as reading zero, so it probably missed advisories.
+  Stand-in gauges: when DEP judged a gauge faulty it used another one. Both versions
+  do the same. In other dead windows DEP read the gauge as zero and posted nothing.
+  Percentages leave those weeks out instead of counting them as dry.
 
   DEP's rules, replayed hour by hour with only the rain known at that hour:
     - Rain: DEP looks back 7 days (168 hours) and no further.
@@ -57,20 +63,15 @@ ROOT = Path(__file__).resolve().parent.parent
 RAIN_DIR = ROOT / "data" / "rain_history"
 GAP = 6               # hours
 LOOKBACK = 168        # hours
-# (gauge, the one DEP used instead, from, to). Bowery Bay's dates come from which gauge
-# explains DEP's posted end times; the others from notices that name the gauge.
-# North River's stand-in was never named: Wards Island is this project's guess.
-STAND_IN = [
-    ("NC", "BB", "2019-08-22", "2019-09-08"), ("NC", "BB", "2020-09-05", "2022-05-10"),
-    ("NC", "BB", "2022-06-01", "2022-06-05"), ("NC", "BB", "2023-02-16", "2023-09-08"),
-    ("NC", "BB", "2024-03-09", "2024-03-15"), ("NC", "BB", "2025-03-20", "2025-04-20"),
-    ("TI", "BB", "2020-09-05", "2022-05-16"), ("TI", "BB", "2024-01-27", "2024-01-29"),
-    ("TI", "BB", "2025-03-18", "2025-04-20"),
-    ("CI", "OH", "2019-12-13", "2020-01-05"), ("CI", "OH", "2020-08-04", "2020-09-12"),
-    ("RH", "OH", "2019-12-13", "2020-02-14"), ("RH", "OH", "2020-03-28", "2020-04-20"),
-    ("JA", "26", "2019-11-23", "2020-01-05"), ("JA", "26", "2020-02-01", "2020-02-14"),
-    ("NR", "WI", "2020-01-11", "2020-09-05")]
-GUESSED = {"NR"}
+# What DEP changed in its own readings: gauges it swapped and readings it threw out, as
+# far as its notices show. Everything else, good or bad, it used as recorded.
+DECISIONS = pd.read_csv(ROOT / "data/model_config/dep_rain_decisions.csv",
+                        dtype={"gauge": str, "dep_used": str})
+# (gauge, the one DEP used instead, from, to)
+STAND_IN = [(d.gauge, d.dep_used, d.start, d.end) for d in DECISIONS.itertuples()
+            if d.dep_used != "nothing"]
+DROPPED = [(d.gauge, d.start) for d in DECISIONS.itertuples() if d.dep_used == "nothing"]
+GUESSED = {"NR"}      # North River's replacement was never named
 PEAK_FROM = pd.Timestamp("2020-09-01")       # wettest-hour requirement begins
 RULES_FROM = pd.Timestamp("2019-05-03")      # first notice under the 2019 rules
 RULES_CHANGED = pd.Timestamp("2026-06-26")   # DEP's new system goes live
@@ -137,6 +138,18 @@ def load_clean():
     """Quality-checked readings with DEP's stand-in gauges, plus which hours
     were filled. Everything that reports history should start from this."""
     return substitute(qc(load_panel()))
+
+
+def load_as_dep_used():
+    """The rain DEP's advisories were based on: raw readings plus DEP's own changes.
+    Also returns which hours came from another gauge, and which hours a gauge was
+    dead without DEP noticing (read as zero, as DEP did)."""
+    raw = load_panel()
+    for gauge, hour in DROPPED:
+        raw.loc[hour, gauge] = 0.0
+    rain, filled = substitute(raw)
+    dead = substitute(qc(raw.copy()))[0].isna()
+    return rain, filled, dead
 
 
 def to_hours(times):
@@ -246,8 +259,9 @@ def load_old_rules():
                                  coeff_b="wq_coeff_b", gauge="sensor_id"))
 
 
-def at_the_time(panel, wb, current, data_end):
-    """History under the rules DEP was using at the time, since RULES_FROM."""
+def at_the_time(wb, current, data_end):
+    """History under the rules and rain DEP was using at the time, since RULES_FROM."""
+    panel, _, dead = load_as_dep_used()
     begin, change = ((t - EPOCH) // HOUR for t in (RULES_FROM, RULES_CHANGED))
     old = load_old_rules()
     now = wb.set_index("waterbody").sensor_id
@@ -255,7 +269,7 @@ def at_the_time(panel, wb, current, data_end):
     for gauge, rules in old.groupby("sensor_id"):
         known = rules.dropna(subset=["wq_coeff_a"])
         points, until = replay(*usable_rain(panel[gauge]), known, old=True)
-        good_before = panel[gauge][RULES_FROM:RULES_CHANGED - HOUR].notna().sum()
+        good_before = (~dead[gauge][RULES_FROM:RULES_CHANGED - HOUR]).sum()
         for w in rules.itertuples():
             row = dict(waterbody=w.waterbody, gauge_then=gauge, gauge_now=now[w.waterbody],
                        threshold_then_in=w.trigger_in, listed=w.listed,
@@ -272,7 +286,7 @@ def at_the_time(panel, wb, current, data_end):
                 if len(before) and len(after) and before[-1, 1] == after[0, 0]:
                     after[0, 0], before = before[-1, 0], before[:-1]
                 ep = np.r_[before, after]
-                hours = good_before + panel[now[w.waterbody]][RULES_CHANGED:].notna().sum()
+                hours = good_before + (~dead[now[w.waterbody]][RULES_CHANGED:]).sum()
                 passed = (ep[:, 1].clip(max=data_end) - ep[:, 0]).clip(0).sum()
                 row.update(episodes_per_yr=round(len(ep) / hours * 8766, 1),
                            pct_time=round(100 * passed / hours, 1),
@@ -323,7 +337,7 @@ def main():
         out / "waterbody_summary.csv", index=False)
     pd.concat(episodes).sort_values(["waterbody", "start"]).to_csv(
         out / "all_waterbody_episodes.csv", index=False)
-    summary, eps = at_the_time(panel, wb, current, data_end)
+    summary, eps = at_the_time(wb, current, data_end)
     summary.to_csv(out / "waterbody_summary_at_the_time.csv", index=False)
     eps.to_csv(out / "all_waterbody_episodes_at_the_time.csv", index=False)
     print("Wrote both histories")

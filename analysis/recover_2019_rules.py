@@ -12,7 +12,7 @@ records give the rain behind each one. Fitting one to the other recovers them:
   - Trigger: 0.05 in for every waterbody, if the formula gives at least half an
     hour. From September 2020 the wettest hour must also be above 0.05 in.
   - Gauges: `Prim_RainG` in DEP's old settings table (see analysis/README.md),
-    except while a gauge was faulty (STAND_IN in reconstruct_all.py).
+    except where DEP swapped it (data/model_config/dep_rain_decisions.csv).
   - a, b: the pair that explains the most notices. Two kinds of evidence count:
     a listed waterbody pins the formula to one hour; an unlisted one shows the
     formula had already run out, or never reached half an hour.
@@ -255,8 +255,7 @@ def main():
     out.mkdir(exist_ok=True)
     notices.to_csv(out / "advisory_notices.csv", index=False)
 
-    panel, _ = ra.load_clean()
-    # A dead gauge outside those dates was read by DEP as zero.
+    panel = ra.load_as_dep_used()[0]
     rain = {}
     for g in panel:
         r = panel[g][panel[g] > 0]
